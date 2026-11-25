@@ -2,6 +2,8 @@
 stepsCompleted: [1, 2, 3, 4]
 status: 'complete'
 completedAt: '2026-11-21'
+updatedAt: '2026-11-25'
+updateNote: 'readiness review fixes (implementation-readiness-report-2026-11-21.md): 1.1 deploy setup, start-screen input, r4 split, Epic 4 release stories, minor AC tweaks; no music; single-tap picker'
 inputDocuments:
   - _bmad-output/planning-artifacts/prds/prd-flyingtolearn-2026-11-11/prd.md
   - _bmad-output/planning-artifacts/prds/prd-flyingtolearn-2026-11-11/addendum.md
@@ -43,7 +45,7 @@ FR18: A Release can't be published unless all automated tests pass, including th
 NFR1: No reading required: every instruction, card and reward is spoken and shown as a picture (only exception: the Grown-up Gate).
 NFR2: Runs smoothly on the family iPad (a few years old) in Safari and on a laptop.
 NFR3: Installable to the home screen and playable offline after the first load; home-screen install is the recommended setup to protect saved data.
-NFR4: Audio starts from the first tap, recovers after the iPad sleeps, and stays pleasant in a shared room (quiet music, no grating loops).
+NFR4: Audio starts from the first tap, recovers after the iPad sleeps, and stays pleasant in a shared room (soft sfx, no grating loops). No background music in the MVP (decided by Matt, 2026-11-25).
 NFR5: Privacy: only the Co-pilot Name, progress and settings are kept, all on the device. No accounts; no data leaves the device; nothing identifying the child goes in the public repo.
 NFR6: Safety: no ads, purchases, external links, streaks or dark patterns. No live AI interaction with the Pilot; all voice, art and text are generated at authoring time and approved by a Grown-up.
 NFR7: Feel: forgiving and juicy. Generous hit zones with a gentle pull toward choices; every success gets a sparkle, a sound and praise.
@@ -102,6 +104,8 @@ FR18: Epic 1 - Test gate blocks deploy
 
 Sequencing note: FR13 moved from PRD release item 8 into Epic 1 (r1) so SM-3 has a baseline from the first MVP Sessions (approved by Matt, 2026-11-19).
 
+Sequencing note (readiness review, 2026-11-25): the Epic 4 engine split and shared runners ship as their own behaviour-preserving Release (r4) before any new Mission, so a regression in flight feel can be traced to one change. The PRD's 8 Releases become 9: r4 refactor, r5 Color Catch (with the new picker), r6 Adding Clouds, r7 Odd One Out, r8 Sound Clouds, r9 progress table.
+
 **Story → FR traceability:**
 
 | Story | FRs |
@@ -123,14 +127,19 @@ Sequencing note: FR13 moved from PRD release item 8 into Epic 1 (r1) so SM-3 has
 | 3.5 Release r3 | FR14, FR15 |
 | 4.1 Split the game engine out of main.js | FR1 (enabler), FR18 |
 | 4.2 Shared Round runners and a Mission registry | FR1, FR13 |
-| 4.3 Mission Picker for six Missions | FR2 |
-| 4.4 Color Catch (r4) | FR4, FR1 |
-| 4.5 Adding Clouds (r5) | FR3, FR1 |
-| 4.6 Odd One Out (r6) | FR4, FR1 |
-| 4.7 Letter-sound clips | FR5 |
-| 4.8 Sound Clouds (r7) | FR5, FR1 |
+| 4.3 Release r4 (refactor, no visible change) | FR14, FR15, FR18 |
+| 4.4 Mission Picker for six Missions | FR2 |
+| 4.5 Color Catch | FR4, FR1 |
+| 4.6 Release r5 | FR14, FR15 |
+| 4.7 Adding Clouds | FR3, FR1 |
+| 4.8 Release r6 | FR14, FR15 |
+| 4.9 Odd One Out | FR4, FR1 |
+| 4.10 Release r7 | FR14, FR15 |
+| 4.11 Letter-sound clips | FR5 |
+| 4.12 Sound Clouds | FR5, FR1 |
+| 4.13 Release r8 | FR14, FR15 |
 | 5.1 Progress table | FR12 |
-| 5.2 Release r8 | FR14, FR15 |
+| 5.2 Release r9 | FR14, FR15 |
 
 ## Epic List
 
@@ -148,15 +157,15 @@ An original bald-eagle Co-pilot, chosen by the Pilot from 3–4 candidates and n
 
 ### Epic 4: Six Missions in Eagle Peaks
 The Pilot picks any of six Missions across Counting, Sorting and Letter Sounds from a picture-card picker with "coming soon" Regions. Every Mission uses the same gentle Round flow and records Skill Records from day one.
-**FRs covered:** FR1, FR2, FR3, FR4, FR5 · **Releases r4–r7**
+**FRs covered:** FR1, FR2, FR3, FR4, FR5 · **Releases r4–r8**
 
 ### Epic 5: Is it working?
 A Grown-up sees first-try accuracy for each Skill over the last 7 days and since starting, plus the number of Rounds played.
-**FRs covered:** FR12 · **Release r8**
+**FRs covered:** FR12 · **Release r9**
 
 ## Epic 1: Stickers that are kept forever
 
-The Pilot's Stickers survive closing the game, restarting the iPad and every future Release; he opens his Sticker Book from the start screen; every Round is recorded for later progress; Matt previews every change, Releases are test-gated and never interrupt a flight, and the game installs to the home screen and plays offline. All stories land on `next`; the Live Game is promoted once, in Story 1.6 (r1).
+The Pilot's Stickers survive closing the game, restarting the iPad and every future Release; he opens his Sticker Book from the start screen; every Round is recorded for later progress; Matt previews every change, Releases are test-gated and never interrupt a flight, and the game installs to the home screen and plays offline. Story 1.1 is merged straight to `main` (the deploy pipeline must be on `main` before Pages switches to it; the Pilot sees no change). From Story 1.2 on, all stories land on `next`; the Live Game is promoted once, in Story 1.6 (r1).
 
 ### Story 1.1: Test-gated deploy with a Preview channel
 
@@ -167,11 +176,16 @@ So that nothing I build can break the game the Pilot plays every day.
 **Acceptance Criteria:**
 
 **Given** the repo currently deploys Pages straight from `main`
-**When** `.github/workflows/pages.yml` is added and the Pages source is switched to "GitHub Actions" (a manual repo-settings step Matt performs, documented in the README)
-**Then** a push to `main` or `next` runs a test job that checks out both branches and runs `npm test` on each, and a deploy job (`needs: test`) assembles `site/` from `main` and `site/next/` from `next`
+**When** `.github/workflows/pages.yml` is merged to `main` first, and only then Matt switches the Pages source to "GitHub Actions" (manual repo-settings step, documented in the README)
+**Then** the Live Game never has a gap in deploys: the old branch deploy keeps serving until the workflow is present, and the first Actions run serves the same prototype
+**And** a push to `main` or `next` runs a test job that checks out both branches and runs `npm test` on each, and a deploy job (`needs: test`) assembles `site/` from `main` and `site/next/` from `next`
 **And** when `origin/next` doesn't exist, `site/next/` is built from `main`
 **And** `scripts/`, `test/`, `_bmad-output/`, `audition/` and `*.md` (except `CHANGELOG.md`) are excluded from `site/`
 **And** deploy uses `actions/checkout@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5` with `concurrency: pages` and no cancel-in-progress.
+
+**Given** the `github-pages` environment only allows deploys from the default branch by default
+**When** Matt adds `next` under Settings → Environments → github-pages → Deployment branches (manual step, documented in the README next to the Pages-source switch)
+**Then** a push to `next` deploys successfully instead of being rejected by environment protection rules.
 
 **Given** a failing test on either branch
 **When** the workflow runs
@@ -238,8 +252,13 @@ So that my collection grows every time I fly.
 **Then** `logic/stickers.award(owned, set, rng)` returns a Sticker he doesn't have yet, or, once he owns them all, any Sticker (duplicate), and the store records `stickers[id] += 1`
 **And** the existing sticker reveal and confetti play as before.
 
+**Given** the start screen now has more than one control (today any tap or any key starts the game)
+**When** this story is done
+**Then** Play starts only from the big Play button, a tap on empty space, Enter or Space; a tap on any other start-screen button never also starts Play (no bubbling to the `#start` handler); and `B` opens the Sticker Book
+**And** the Sticker Book button calls `unlockAudio()` synchronously in its own gesture and starts the voice preload, so its line plays (via the speech fallback if clips aren't loaded yet), and a later Play doesn't unlock or preload twice.
+
 **Given** the start screen
-**When** the Pilot taps the Sticker Book button (a picture button with an `aria-label`, no text to read) or uses the keyboard
+**When** the Pilot taps the Sticker Book button (a picture button with an `aria-label`, no text to read) or presses `B`
 **Then** the Sticker Book overlay shows every owned Sticker, duplicates with a ×N badge, and unowned slots as soft blank outlines
 **And** the Co-pilot says a Sticker Book line, and any tap or key returns to the start screen.
 
@@ -327,7 +346,7 @@ So that from today my Stickers are kept.
 
 **Given** Stories 1.1–1.5 are on `next` and CI is green
 **When** Matt plays the Preview on his own device
-**Then** he confirms: Stickers persist after closing and reopening, Skill Records appear in the saved data (inspected in dev tools), offline play works, and an update published mid-flight applies only at the next start.
+**Then** he confirms: Stickers persist after closing and reopening, Skill Records appear in the saved data (inspected in the laptop browser's dev tools on the Preview), offline play works, and an update published mid-flight applies only at the next start.
 
 **Given** the Preview is checked
 **When** Matt promotes it
@@ -337,7 +356,7 @@ So that from today my Stickers are kept.
 **When** the Grown-up follows the r1 note
 **Then** the game is installed to the home screen **before** the first saved Sticker is earned (iOS keeps home-screen and Safari storage separate), and the Pilot's first Sticker survives an iPad restart.
 
-**And** the `CHANGELOG.md` r1 entry lists what changed and what to watch for, including the install-first instruction; the README documents the Preview URL, the release flow and the home-screen install.
+**And** the `CHANGELOG.md` r1 entry lists what changed and what to watch for, including the install-first instruction and a note that a home-screen app iOS keeps suspended in memory only counts as "starting" once it is fully closed or reloaded; the README documents the Preview URL, the release flow and the home-screen install.
 
 ## Epic 2: Time to land
 
@@ -411,7 +430,8 @@ So that stopping feels like part of the game, not like being cut off.
 
 **Given** the Session Timer has expired while a Mission is in progress
 **When** that Mission completes
-**Then** its Sticker reveal plays as normal, then the Co-pilot says the landing line ("Our plane needs to land and refuel. Great flying today, pilot!"), the jet lands, and the Sticker Book opens with the Stickers earned this Session highlighted.
+**Then** its Sticker reveal plays as normal, then the Co-pilot says the existing `refuel` line ("Our plane needs to land and refuel. Great flying today, pilot!", clip already approved), the jet lands, and the Sticker Book opens with the Stickers earned this Session highlighted
+**And** the landing descent is canvas motion added alongside the plane code in `js/main.js` (`engine/` doesn't exist until Story 4.1, which moves it).
 
 **Given** the Session Timer expires while the Pilot is in the Mission Picker or on the Sticker screen
 **When** the next screen transition happens
@@ -437,7 +457,7 @@ So that stopping feels like part of the game, not like being cut off.
 **When** landing happens
 **Then** the game locks for the rest of the open Session (the lock can't persist, which is the accepted limitation) and the footer notes read-only.
 
-**And** the landing line and the locked-Play line are new entries in `js/lines.js`, generated with `npm run voice`; `test/session.test.js` covers `onMissionComplete` → `'land'` after expiry, landing from the picker, and lock set/clear.
+**And** the landing reuses `refuel` (no duplicate line); the locked-Play line is a new entry in `js/lines.js`, generated with `npm run voice`; `test/session.test.js` covers `onMissionComplete` → `'land'` after expiry, landing from the picker, and lock set/clear.
 
 ### Story 2.4: Release r2 to the Live Game
 
@@ -542,7 +562,7 @@ So that it feels like mine.
 
 **Given** the game starts
 **When** the greeting plays
-**Then** `name_hello` is used, and the landing sequence from Story 2.3 uses `name_landing`
+**Then** `name_hello` is used, and the landing sequence from Story 2.3 uses `name_landing` in place of `refuel` (`refuel` stays in `LINES` unchanged)
 **And** the store's `copilotName` is set from `COPILOT_NAME`, so it carries over with the saved data and shows in the Grown-up Area.
 
 **And** changing the name later requires only editing `COPILOT_NAME` and re-running `--only=name_`, with no other code changes; a new `test/lines.test.js` confirms every `name_*` id used in code exists in `LINES`.
@@ -567,7 +587,7 @@ So that I meet my Co-pilot the next time I fly.
 
 ## Epic 4: Six Missions in Eagle Peaks
 
-The Pilot picks any of six Missions across Counting, Sorting and Letter Sounds from a picture-card picker with "coming soon" Regions. Every Mission uses the same gentle Round flow and records Skill Records from day one. Ships as four Releases: r4 (refactor + picker + Color Catch), r5 (Adding Clouds), r6 (Odd One Out), r7 (Sound Clouds). Each Mission story ends with Matt's Preview check and promotion.
+The Pilot picks any of six Missions across Counting, Sorting and Letter Sounds from a picture-card picker with "coming soon" Regions. Every Mission uses the same gentle Round flow and records Skill Records from day one. Ships as five Releases: r4 (engine split + runners, no visible change), r5 (six-card picker + Color Catch), r6 (Adding Clouds), r7 (Odd One Out), r8 (Sound Clouds). Each Release is its own story: Matt's Preview check and promotion.
 
 ### Story 4.1: Split the game engine out of main.js
 
@@ -579,12 +599,12 @@ So that four new Missions can be added without growing one 900-line file.
 
 **Given** `js/main.js`
 **When** this story is done
-**Then** loop/resize, world and parallax, plane physics (auto-level, soft bounds, magnet, trail), answer-cloud column spawn/draw/hit, flying-object stream spawn/draw/catch, and particles/confetti/floaters live in `js/engine/loop.js`, `world.js`, `plane.js`, `column.js`, `stream.js` and `fx.js`
+**Then** loop/resize, world and parallax, plane physics (auto-level, soft bounds, magnet, trail, and the Story 2.3 landing descent), answer-cloud column spawn/draw/hit, flying-object stream spawn/draw/catch, and particles/confetti/floaters live in `js/engine/loop.js`, `world.js`, `plane.js`, `column.js`, `stream.js` and `fx.js`
 **And** `js/main.js` keeps boot, screens and the two existing Mission scripts, calling into `engine/*`.
 
 **Given** the refactor
 **When** Bird Count and Round Things are played on the Preview
-**Then** flight feel, timing, visuals, sounds, Stars, Stickers and Skill Records are identical to the current Live release.
+**Then** flight feel, timing, visuals, sounds, Stars, Stickers and Skill Records are identical to the current Live release, checked side by side against Live with this list: auto-level when steering stops, soft-bounce "boing" at top and bottom, magnet pull toward answer clouds, trail and parallax, the count-together slow-down and autopilot, the sort reminder after three non-round touches, confetti and the Sticker reveal, Home/Esc abort mid-Mission, landing and the locked start screen.
 
 **And** `js/missions.js` and `js/lines.js` keep their paths and exports, `test/missions.test.js` passes unchanged, `engine/*` imports no learning logic or saved data, new files are added to `precache.json`, and there is no `console.log` in shipped code.
 
@@ -614,7 +634,25 @@ So that every new Mission feels safe from my first try.
 
 **And** every `await` in a runner goes through `guard()`; `test/registry.test.js` checks every registered def has the required fields for its `kind` and that every line id it references exists in `LINES`; `test/missions.test.js` passes unchanged.
 
-### Story 4.3: Mission Picker for six Missions
+### Story 4.3: Release r4 to the Live Game (refactor, no visible change)
+
+As the Pilot,
+I want my game to keep flying exactly the same after the engine is rebuilt underneath,
+So that the four new Missions arrive without ever breaking the two I love.
+
+**Acceptance Criteria:**
+
+**Given** Stories 4.1–4.2 are on `next` and CI is green, with `RELEASE = 'r4'` and a `## r4:` CHANGELOG entry
+**When** Matt plays the Preview on the iPad and the laptop
+**Then** he confirms the Story 4.1 side-by-side checklist passes for Bird Count and Round Things, Skill Records are still written, and r1–r3 saved data is intact.
+
+**Given** the Preview is checked
+**When** Matt promotes it
+**Then** `main` is fast-forwarded to `next`, tagged `r4`, and the Live Game serves r4 at the next start.
+
+**And** the r4 CHANGELOG entry says it has no visible change, and what to watch for: anything that feels different in flight, timing or sound (if so, roll back to `r3`).
+
+### Story 4.4: Mission Picker for six Missions
 
 As the Pilot,
 I want big picture cards I can pick without reading,
@@ -627,8 +665,11 @@ So that I can choose any Mission myself.
 **Then** it shows one big picture card per registered Mission (up to six), in registry order, each with a picture and an `aria-label`, all available with no unlocking.
 
 **Given** a card
-**When** it is focused (arrow keys) or tapped
-**Then** the Co-pilot says that Mission's name (`card_<mission_snake>` line), and Enter or a second tap starts it.
+**When** it is tapped
+**Then** one tap starts the Mission, as it does today: the Co-pilot says that Mission's name (`card_<mission_snake>` line) and the Mission's intro follows straight after (decided by Matt, 2026-11-25: keep single tap).
+**When** it is focused with the arrow keys
+**Then** the Co-pilot says that Mission's name, and Enter or Space starts it
+**And** focus never depends on hover (`pointerenter`), which doesn't exist on iPad touch.
 
 **Given** the keyboard
 **When** the Pilot presses 1–6
@@ -640,7 +681,7 @@ So that I can choose any Mission myself.
 
 **And** the layout fits six cards plus the Regions on the iPad in landscape and portrait without scrolling; new lines are generated with `npm run voice`.
 
-### Story 4.4: Color Catch (Release r4)
+### Story 4.5: Color Catch
 
 As the Pilot,
 I want to catch only the things of the color the Co-pilot names,
@@ -660,7 +701,8 @@ So that I learn my colors while flying.
 
 **Given** generated items
 **When** tested
-**Then** target items appear often enough that a Mission completes in about 1–3 minutes, no item's size or speed gives away whether it matches, and the same color is never both target and distractor.
+**Then** target items appear often enough that a Mission completes in about 1–3 minutes, no item's size or speed gives away whether it matches, and the same color is never both target and distractor
+**And** because emoji colors vary by platform and the test can't see rendering, every emoji in `colors.js` is checked by eye on the iPad during the Preview playtest (Story 4.6).
 
 **Given** 6 catches
 **When** the Mission completes
@@ -668,9 +710,25 @@ So that I learn my colors while flying.
 
 **And** `test/color-catch.test.js` covers single target color per Mission, a match/non-match mix, and no ambiguous items; the def is `kind: 'stream'`, id `color-catch`; lines (`color_catch_intro`, per-color prompts, `card_color_catch`) are generated and approved.
 
-**Release r4:** with Stories 4.1–4.4 on `next`, CI green, `RELEASE = 'r4'` and a `## r4:` CHANGELOG entry, Matt playtests the Preview (Bird Count and Round Things unchanged, picker by touch and keyboard, Color Catch completes, saved data intact), then fast-forwards `main`, tags `r4`. Watch for: whether he names the colors back, and whether the new picker is still obvious to him.
+### Story 4.6: Release r5 to the Live Game
 
-### Story 4.5: Adding Clouds (Release r5)
+As the Pilot,
+I want the new picker and Color Catch in the game I play,
+So that I can start learning my colors.
+
+**Acceptance Criteria:**
+
+**Given** Stories 4.4–4.5 are on `next` and CI is green, with `RELEASE = 'r5'` and a `## r5:` CHANGELOG entry
+**When** Matt plays the Preview
+**Then** he confirms: Bird Count and Round Things unchanged, the picker works by single tap and by keyboard (arrows, Enter, 1–6), "coming soon" Regions only play their line, Color Catch completes, every color emoji reads clearly on the iPad, and saved data is intact.
+
+**Given** the Preview is checked
+**When** Matt promotes it
+**Then** `main` is fast-forwarded to `next`, tagged `r5`, and the Live Game serves r5 at the next start.
+
+**And** the r5 CHANGELOG entry says what to watch for: whether he names the colors back, and whether the new picker is still obvious to him.
+
+### Story 4.7: Adding Clouds
 
 As the Pilot,
 I want to see some birds, then more birds join, and fly to how many there are,
@@ -699,9 +757,25 @@ So that I learn to add and to recognize numerals.
 
 **And** each completed Round records `count.add5`; `test/adding-clouds.test.js` covers addend/sum bounds, numeral options in 1–10, distinct options including the sum, and the retry keeping the same sum; one prompt line per (a, b) pair (`adding_clouds_ask_<a>_<b>`) plus intro/complete/card lines are generated and approved.
 
-**Release r5:** with Story 4.5 on `next`, CI green, `RELEASE = 'r5'` and a `## r5:` CHANGELOG entry, Matt playtests (Adding Clouds completes, earlier Missions unchanged, saved data intact), then fast-forwards `main` and tags `r5`. Watch for: whether he counts the birds or recognizes the numerals.
+### Story 4.8: Release r6 to the Live Game
 
-### Story 4.6: Odd One Out (Release r6)
+As the Pilot,
+I want Adding Clouds in the game I play,
+So that I can start adding.
+
+**Acceptance Criteria:**
+
+**Given** Story 4.7 is on `next` and CI is green, with `RELEASE = 'r6'` and a `## r6:` CHANGELOG entry
+**When** Matt plays the Preview
+**Then** he confirms: Adding Clouds completes, earlier Missions are unchanged, and saved data is intact.
+
+**Given** the Preview is checked
+**When** Matt promotes it
+**Then** `main` is fast-forwarded to `next`, tagged `r6`, and the Live Game serves r6 at the next start.
+
+**And** the r6 CHANGELOG entry says what to watch for: whether he counts the birds or recognizes the numerals.
+
+### Story 4.9: Odd One Out
 
 As the Pilot,
 I want to spot the thing that doesn't belong and fly through it,
@@ -731,9 +805,25 @@ So that I learn to sort by shape, color and kind.
 
 **And** each completed Round records `sort.odd`; `test/odd-one-out.test.js` covers exactly one odd item per Round, 3–4 items, random position, and that every group in content passes an unambiguity check; lines are generated and approved.
 
-**Release r6:** with Story 4.6 on `next`, CI green, `RELEASE = 'r6'` and a `## r6:` CHANGELOG entry, Matt playtests, then fast-forwards `main` and tags `r6`. Watch for: which rule types (shape, color, category) he finds hard.
+### Story 4.10: Release r7 to the Live Game
 
-### Story 4.7: Letter-sound clips the way the book says them
+As the Pilot,
+I want Odd One Out in the game I play,
+So that I can practise spotting what doesn't belong.
+
+**Acceptance Criteria:**
+
+**Given** Story 4.9 is on `next` and CI is green, with `RELEASE = 'r7'` and a `## r7:` CHANGELOG entry
+**When** Matt plays the Preview
+**Then** he confirms: Odd One Out completes, every group is unambiguous on the iPad, earlier Missions are unchanged, and saved data is intact.
+
+**Given** the Preview is checked
+**When** Matt promotes it
+**Then** `main` is fast-forwarded to `next`, tagged `r7`, and the Live Game serves r7 at the next start.
+
+**And** the r7 CHANGELOG entry says what to watch for: which rule types (shape, color, category) he finds hard.
+
+### Story 4.11: Letter-sound clips the way the book says them
 
 As a Grown-up,
 I want every letter sound held the way *100 Easy Lessons* teaches it, approved by ear,
@@ -759,7 +849,7 @@ So that the game reinforces the book instead of confusing it.
 
 **And** `test/release.test.js` fails if any entry in `sounds.js` is missing any of its four `sound_<key>_*` clips in `audio/` or `precache.json`.
 
-### Story 4.8: Sound Clouds (Release r7)
+### Story 4.12: Sound Clouds
 
 As the Pilot,
 I want to fly to the letter that makes the sound I hear,
@@ -791,7 +881,23 @@ So that I practise the sounds I'm learning in my book.
 
 **And** each completed Round records `sound.<key>`; only sounds on the list are ever used; `test/sound-clouds.test.js` covers target-in-options, distinct letters, option counts by Round, balance across letters, and the data-only extension.
 
-**Release r7:** with Story 4.8 on `next`, CI green, `RELEASE = 'r7'` and a `## r7:` CHANGELOG entry, Matt playtests (every sound correct, ē renders, all six Missions in the picker, saved data intact), then fast-forwards `main` and tags `r7`. Watch for: which sounds he confuses, especially **a** and **ē**.
+### Story 4.13: Release r8 to the Live Game
+
+As the Pilot,
+I want Sound Clouds in the game I play,
+So that I can practise the sounds from my book.
+
+**Acceptance Criteria:**
+
+**Given** Stories 4.11–4.12 are on `next` and CI is green, with `RELEASE = 'r8'` and a `## r8:` CHANGELOG entry
+**When** Matt plays the Preview
+**Then** he confirms: every sound is correct, ē renders with its macron on the iPad, all six Missions are in the picker, and saved data is intact.
+
+**Given** the Preview is checked
+**When** Matt promotes it
+**Then** `main` is fast-forwarded to `next`, tagged `r8`, and the Live Game serves r8 at the next start.
+
+**And** the r8 CHANGELOG entry says what to watch for: which sounds he confuses, especially **a** and **ē**.
 
 ## Epic 5: Is it working?
 
@@ -826,9 +932,9 @@ So that I can see whether the game is actually teaching him.
 **When** the table renders
 **Then** it shows the loaded Records normally.
 
-**And** the table never appears outside the Grown-up Area and never changes gameplay; `test/progress.test.js` covers the 7-day window boundary (day 7 excluded), all-time totals, the empty-period "—", unknown Skill ids, and a year of fixture Records aggregating without noticeable delay.
+**And** the table never appears outside the Grown-up Area and never changes gameplay; `test/progress.test.js` covers the 7-day window boundary (day 7 excluded), all-time totals, the empty-period "—", unknown Skill ids, and a year of fixture Records (365 days × 60 Records) aggregating in under 50 ms in Node.
 
-### Story 5.2: Release r8 to the Live Game
+### Story 5.2: Release r9 to the Live Game
 
 As a Grown-up,
 I want the progress table on the iPad,
@@ -836,12 +942,12 @@ So that I can track the ~80% first-try target for each Skill.
 
 **Acceptance Criteria:**
 
-**Given** Story 5.1 is on `next` and CI is green, with `RELEASE = 'r8'` and a `## r8:` CHANGELOG entry
+**Given** Story 5.1 is on `next` and CI is green, with `RELEASE = 'r9'` and a `## r9:` CHANGELOG entry
 **When** Matt opens the Preview's Grown-up Area with real-shaped data (the Preview's copy of the live save)
-**Then** the numbers match a hand count from the saved Records for at least one Skill, and r1–r7 saved data is intact.
+**Then** the numbers match a hand count from the saved Records for at least one Skill, and r1–r8 saved data is intact.
 
 **Given** the Preview is checked
 **When** Matt promotes it
-**Then** `main` is fast-forwarded to `next`, tagged `r8`, and the MVP is complete.
+**Then** `main` is fast-forwarded to `next`, tagged `r9`, and the MVP is complete.
 
-**And** the r8 CHANGELOG entry notes the baseline: Records began in r1 for Bird Count and Round Things, and at each Mission's own Release for the others.
+**And** the r9 CHANGELOG entry notes the baseline: Records began in r1 for Bird Count and Round Things, and at each Mission's own Release for the others.

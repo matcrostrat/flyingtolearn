@@ -51,6 +51,7 @@ _This document builds collaboratively through step-by-step discovery. Sections a
 ### Technical Constraints & Dependencies
 - **Brownfield:** extend the existing prototype (D14). No rebuild. Current stack: plain HTML/CSS/ES modules, canvas, no build step, no runtime dependencies. The prototype spec says "Ask first" before adding any dependency or build tool.
 - **Hosting:** GitHub Pages from `matcrostrat/flyingtolearn`, currently deploying straight from `main`. No CI, service worker or persistence exists yet.
+- **Superseded addendum suggestion:** the PRD addendum suggests adding new Mission logic to `js/missions.js` with tests in `test/missions.test.js`. That is superseded by this document: new logic goes in `js/logic/`, new tests in their own `test/<module>.test.js`, and `test/missions.test.js` is never edited (FR-18).
 - **Testing:** `node --test test/*.test.js` (Node 25 needs the glob). `js/missions.js` holds the pure logic. `js/main.js` (934 lines) mixes loop, rendering and Mission scripts and is a candidate for splitting before Mission 4.
 - **Authoring-time AI only:** OpenAI TTS (`gpt-4o-mini-tts`, `shimmer`) and image generation run from local Node scripts with the key in git-ignored `.env.local`. Outputs are committed as static assets after Matt approves them.
 - **Platform:** iPad Safari (a few years old) is the primary target. Safari may evict storage for sites not installed to the home screen. iOS audio-unlock rules apply.
@@ -187,7 +188,7 @@ There's no network API. The contracts are **internal module interfaces** (pinned
 
 ### Decision Impact Analysis
 
-**Implementation sequence:** Release 1 = D1–D3 + D8–D10 (store, schema, channel isolation, pipeline, SW, CHANGELOG) + Sticker Book on the new store. Release 2 = D6 + D7 (session, lock, Gate, timer). Release 3 = Co-pilot art and name lines (D11). **Release 4 starts with the D5 split** (behaviour-preserving refactor, existing tests green) and then adds Color Catch. Releases 5–7 add Missions as definition files. Release 8 = D4 aggregation and the progress table (Skill Records are recorded from Release 4's runners onward, or earlier if cheap).
+**Implementation sequence:** Release 1 = D1–D3 + D8–D10 (store, schema, channel isolation, pipeline, SW, CHANGELOG) + Sticker Book on the new store. Release 2 = D6 + D7 (session, lock, Gate, timer). Release 3 = Co-pilot art and name lines (D11). **Release 4 is the D5 split + runners on their own** (behaviour-preserving refactor, existing tests green, no visible change). Release 5 adds the six-card picker + Color Catch; Releases 6–8 add Adding Clouds, Odd One Out and Sound Clouds as definition files. Release 9 = D4 aggregation and the progress table. Skill Records are recorded from r1 (Story 1.4). (Updated 2026-11-25 after the readiness review: the PRD's 8 Releases became 9 so the refactor ships alone.)
 
 **Cross-component dependencies:** D3 feeds D1 (keys) and D9 (scope/caches). D2's preserve-unknown-fields rule is what makes D10 rollback safe. D9's precache list must change with every new asset (enforced by the drift test inside the D8 gate). D5's runners are the only producers of D4 records and Stars.
 
