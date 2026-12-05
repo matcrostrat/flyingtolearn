@@ -4,7 +4,7 @@ baseline_commit: 75581e99dfbec5ce997af9ffece4cde4e09f3b1d
 
 # Story 1.1: Test-gated deploy with a Preview channel
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -41,13 +41,13 @@ so that nothing I build can break the game the Pilot plays every day.
   - [x] Add a "Deploying" section: the workflow, the Live URL (`/flyingtolearn/`) and Preview URL (`/flyingtolearn/next/`), the branch flow (feature branch → `next` → Matt plays → fast-forward `main` → tag `r<N>`), and that a red test on either branch blocks deploy.
   - [x] Add the **two manual one-time steps in order**: (1) merge this story's workflow to `main` FIRST; (2) then Settings → Pages → Source → "GitHub Actions"; (3) Settings → Environments → github-pages → Deployment branches → add `next`. State clearly that switching Pages before the workflow is on `main` takes the Live Game down.
   - [x] Update the "Files" list sparingly; don't rewrite unrelated README parts. README stays excluded from `site/` (all `*.md` except CHANGELOG).
-- [ ] Task 4: Create the `next` branch on origin (AC: 9)
-  - [ ] `git branch next main && git push -u origin next` (only after Matt approves pushing; project rule: commit/push only when Matt asks). Per the epic, Story 1.1 itself is merged straight to `main`; everything after lands on `next`.
-- [ ] Task 5: Verify (AC: 1, 4, 7, 8)
+- [x] Task 4: Create the `next` branch on origin (AC: 9)
+  - [x] `git branch next main && git push -u origin next` (only after Matt approves pushing; project rule: commit/push only when Matt asks). Per the epic, Story 1.1 itself is merged straight to `main`; everything after lands on `next`.
+- [x] Task 5: Verify (AC: 1, 4, 7, 8)
   - [x] Run `npm test` locally: `test/missions.test.js` must pass and be byte-for-byte unchanged (`git diff --stat test/` empty).
   - [x] Dry-run the assembly script locally (a shell snippet in the workflow, or extracted to a small `scripts/` helper — but see note below) into a temp dir; confirm `site/` has `index.html`, `js/`, `css/`, `audio/`, `CHANGELOG.md`, `.nojekyll` and does NOT contain `scripts/ test/ _bmad-output/ audition/ README.md` etc., and `site/next/` mirrors it.
   - [x] Lint the YAML (e.g. `python3 -c "import yaml,sys;yaml.safe_load(open(...))"` if PyYAML present, or careful visual review; `actionlint` only if already installed — don't add tooling).
-  - [ ] After merge + manual Pages switch: confirm the first Actions run is green, Live URL plays as before, `/next/` serves. A deliberately failing test pushed to a throwaway branch is not possible (workflow only runs on `main`/`next`); instead confirm `needs: test` in YAML review. Matt performs the live checks (AC 1, 6, 8) — record results in Completion Notes.
+  - [x] After merge + manual Pages switch: confirm the first Actions run is green, Live URL plays as before, `/next/` serves. A deliberately failing test pushed to a throwaway branch is not possible (workflow only runs on `main`/`next`); instead confirm `needs: test` in YAML review. Matt performs the live checks (AC 1, 6, 8) — record results in Completion Notes.
 
 ## Dev Notes
 
@@ -147,7 +147,8 @@ claude-sonnet-5-5
 - Workflow, dependabot, CHANGELOG, README done. `actions/setup-node@v7` pinned (latest release v7.2.0 at time of work).
 - Local dry-run of the assembly step: site/ has index.html, js/, css/, audio/, CHANGELOG.md, .nojekyll; no scripts/test/_bmad-output/audition/README.md/package.json; site/next mirrors it; falls back to main when next dir is absent. `sed -i` stamping is GNU syntax (CI is Linux); BSD sed locally can't run it.
 - YAML parses (ruby). actionlint not installed. `needs: test` confirmed by review. `npm test` 12/12 pass; `test/` unchanged.
-- PENDING (needs Matt): Task 4 (create/push `next` on origin; push only when asked), commit/merge to main, the two manual repo-settings steps, and live checks (AC 1, 6, 8).
+- DONE (Matt, 2026-12-05): workflow merged to main (c241a35), `next` pushed, Pages source switched to GitHub Actions, `next` allowed in github-pages environment; Live and /next/ load and play as before (AC 1, 6, 8 confirmed).
+- (resolved) previously pending: Task 4 (create/push `next` on origin; push only when asked), commit/merge to main, the two manual repo-settings steps, and live checks (AC 1, 6, 8).
 
 ### File List
 
@@ -156,3 +157,7 @@ claude-sonnet-5-5
 - CHANGELOG.md (new)
 - README.md (modified)
 - _bmad-output/implementation-artifacts/sprint-status.yaml (status)
+
+### Change Log
+
+- 2026-12-05: Added Pages pipeline, dependabot, CHANGELOG, README deploy docs; created `next` branch.
