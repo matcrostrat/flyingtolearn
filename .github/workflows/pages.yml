@@ -1,0 +1,99 @@
+name: pages
+
+# Live Game = main (site root). Preview = next (site/next/).
+# Both branches are tested on every push; a red test on either blocks the deploy.
+on:
+  push:
+    branches: [main, next]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          path: main
+      - id: next
+        name: Does origin/next exist?
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" next >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.next.outputs.exists == 'true'
+        uses: actions/checkout@v6
+        with:
+          ref: next
+          path: next
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Test main
+        run: npm test
+        working-directory: main
+      - name: Test next
+        if: steps.next.outputs.exists == 'true'
+        run: npm test
+        working-directory: next
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          path: main
+      - id: next
+        name: Does origin/next exist?
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" next >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.next.outputs.exists == 'true'
+        uses: actions/checkout@v6
+        with:
+          ref: next
+          path: next
+      - name: Assemble site/
+        run: |
+          set -euo pipefail
+          # Order matters: keep CHANGELOG.md, drop every other *.md, drop tooling/planning dirs.
+          EXCLUDES=(
+            --include='/CHANGELOG.md'
+            --exclude='.git/' --exclude='.github/' --exclude='scripts/'
+            --exclude='test/' --exclude='_bmad-output/' --exclude='audition/'
+            --exclude='node_modules/' --exclude='.env*' --exclude='*.md'
+            --exclude='package.json' --exclude='package-lock.json'
+          )
+          NEXT_SRC=next
+          [ -d next ] || NEXT_SRC=main   # fallback: Preview mirrors main
+          mkdir -p site site/next
+          rsync -a "${EXCLUDES[@]}" main/ site/
+          rsync -a "${EXCLUDES[@]}" "$NEXT_SRC"/ site/next/
+          # __BUILD__ stamping: each tree gets its own branch's short sha.
+          # No-op until sw.js exists (Story 1.5).
+          stamp() { [ -f "$1/sw.js" ] && sed -i "s/__BUILD__/$(git -C "$2" rev-parse --short HEAD)/g" "$1/sw.js" || true; }
+          stamp site main
+          stamp site/next "$NEXT_SRC"
+          find site -maxdepth 2 | sort
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5

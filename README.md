@@ -43,6 +43,23 @@ node scripts/gen-voice.mjs --voice=nova --force   # switch voice, regenerate eve
 
 To change what the co-pilot says, edit `js/lines.js` and re-run `npm run voice`.
 
+## Deploying
+
+Pushes to `main` or `next` run `.github/workflows/pages.yml`: it runs `npm test` on **both** branches, and only if both are green does it publish one site:
+
+- **Live Game** (`main`): https://matcrostrat.github.io/flyingtolearn/
+- **Preview** (`next`): https://matcrostrat.github.io/flyingtolearn/next/ (mirrors `main` until `next` exists)
+
+A red test on either branch blocks the deploy, so the Live Game keeps serving the last good version. Tooling and planning files (`scripts/`, `test/`, `_bmad-output/`, `audition/`, `*.md` except `CHANGELOG.md`) are not published.
+
+Branch flow: feature branch → `next` → play it on the Preview → fast-forward `main` → tag `r<N>`.
+
+### One-time setup (do these in order)
+
+1. Merge the workflow to `main` **first**. Until it is on `main`, the old branch deploy keeps serving, so there is no gap.
+2. Then Settings → Pages → Source → **GitHub Actions**. Doing this before step 1 takes the Live Game down.
+3. Settings → Environments → github-pages → Deployment branches → add `next`. Without this, pushes to `next` are rejected by the environment.
+
 ## Files
 
 - `js/main.js`: game loop, flight, drawing, mission scripts
@@ -51,3 +68,5 @@ To change what the co-pilot says, edit `js/lines.js` and re-run `npm run voice`.
 - `js/input.js`: keyboard and pointer steering
 - `js/lines.js`: the co-pilot talk track
 - `scripts/gen-voice.mjs`: generates the OpenAI voice clips
+- `.github/workflows/pages.yml`: test-gated deploy (Live + Preview)
+- `CHANGELOG.md`: release notes, newest first
