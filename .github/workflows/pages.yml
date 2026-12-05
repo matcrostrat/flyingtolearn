@@ -18,7 +18,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: main
           path: main
@@ -29,7 +29,7 @@ jobs:
             echo "exists=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.next.outputs.exists == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: next
           path: next
@@ -55,7 +55,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: main
           path: main
@@ -66,7 +66,7 @@ jobs:
             echo "exists=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.next.outputs.exists == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: next
           path: next
