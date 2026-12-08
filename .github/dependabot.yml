@@ -2,5 +2,7 @@ version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
+    # Bumps go through the Preview like every other change.
+    target-branch: "next"
     schedule:
       interval: "weekly"

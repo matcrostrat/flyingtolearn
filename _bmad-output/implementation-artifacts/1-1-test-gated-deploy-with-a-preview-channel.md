@@ -4,7 +4,7 @@ baseline_commit: 75581e99dfbec5ce997af9ffece4cde4e09f3b1d
 
 # Story 1.1: Test-gated deploy with a Preview channel
 
-Status: review
+Status: done
 
 ## Story
 
@@ -49,6 +49,26 @@ so that nothing I build can break the game the Pilot plays every day.
   - [x] Lint the YAML (e.g. `python3 -c "import yaml,sys;yaml.safe_load(open(...))"` if PyYAML present, or careful visual review; `actionlint` only if already installed — don't add tooling).
   - [x] After merge + manual Pages switch: confirm the first Actions run is green, Live URL plays as before, `/next/` serves. A deliberately failing test pushed to a throwaway branch is not possible (workflow only runs on `main`/`next`); instead confirm `needs: test` in YAML review. Matt performs the live checks (AC 1, 6, 8) — record results in Completion Notes.
 
+### Review Findings
+
+- [x] [Review][Decision] `next` can deploy the Live root, and a red `next` blocks Live hotfixes — resolved: accept as designed; document the risk in the README (patch below).
+- [x] [Review][Decision] Dependabot policy vs the AC5 `checkout@v6` pin — resolved: keep the pins, close the Dependabot `checkout-7` PR (Matt), add `target-branch: "next"` (patch below).
+- [x] [Review][Decision] CHANGELOG "(in progress)" suffix inside the title — resolved: keep it; strip the suffix when r1 releases (Story 1.6). No change now.
+- [x] [Review][Patch] Document the combined-site risk: a push to `next` republishes the Live root using `next`'s workflow, and a red `next` blocks `main` deploys [README.md:48]
+- [x] [Review][Patch] Dependabot PRs should target `next` — add `target-branch: "next"` [.github/dependabot.yml:3]
+- [x] [Review][Patch] Deploy can publish untested commits — test and deploy jobs both check out branch names; pass tested SHAs (and the `next` exists flag) as `test` job outputs and check out those SHAs in `deploy` [.github/workflows/pages.yml:76]
+- [x] [Review][Patch] `git ls-remote` failure silently treated as "no next" — fall back only on exit code 2; fail the run on any other error [.github/workflows/pages.yml:46]
+- [x] [Review][Patch] `stamp()` masks errors with `|| true` — use `if [ -f ]; then …; fi`, and fail if the short sha is empty [.github/workflows/pages.yml:109]
+- [x] [Review][Patch] Unanchored rsync excludes drop nested `scripts/`/`test/` dirs; `.gitignore` published — anchor tooling dirs to root (`/scripts/`, `/test/`, …) and exclude `/.gitignore` [.github/workflows/pages.yml:95]
+- [x] [Review][Patch] `workflow_dispatch` from a non-`main`/`next` ref runs that ref's workflow logic — guard jobs with `if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/next'` [.github/workflows/pages.yml:26]
+- [x] [Review][Patch] README overstates "tests both branches" and setup step 3 assumes the `github-pages` environment already exists — say "both branches (when `next` exists)" and note the environment appears after the first Actions deploy [README.md:48]
+- [x] [Review][Patch] Dev Agent Record bookkeeping — File List omits this story file; Dev Notes call `sprint-status.yaml` untracked but it is committed [_bmad-output/implementation-artifacts/1-1-test-gated-deploy-with-a-preview-channel.md:153]
+- [x] [Review][Defer] No `pull_request` trigger — PRs (incl. Dependabot) are first tested after merge [.github/workflows/pages.yml:23] — deferred, out of story scope
+- [x] [Review][Defer] No `npm ci` before `npm test` [.github/workflows/pages.yml:57] — deferred, zero-dependency project rule; revisit if a dependency is ever added
+- [x] [Review][Defer] Service workers at `/` and `/next/` share one origin and CacheStorage [.github/workflows/pages.yml:103] — deferred to Story 1.5 (sw.js scope + cache naming)
+- [x] [Review][Defer] Publish list is a denylist, not an allowlist [.github/workflows/pages.yml:95] — deferred, spec chose a denylist; new root dirs must be added to the exclude list
+- [x] [Review][Defer] Actions pinned by major tag, not commit SHA, in a job holding `pages: write` / `id-token: write` [.github/workflows/pages.yml:39] — deferred, spec pins majors
+
 ## Dev Notes
 
 ### Scope and what this story is NOT
@@ -61,7 +81,7 @@ so that nothing I build can break the game the Pilot plays every day.
 - Pages currently serves `main` root directly (branch deploy). Root contains: `index.html`, `css/`, `js/` (`audio.js input.js lines.js main.js missions.js`), `audio/` (~55 mp3 + `manifest.json`), `scripts/gen-voice.mjs`, `test/missions.test.js`, `README.md`, `flyingtolearn.md`, `planning-notes.md`, `prototype-brief.md`, `package.json`, `.nojekyll`, `.gitignore`, `_bmad-output/`, `audition/` (git-ignored, local only).
 - `package.json`: `"type": "module"`, scripts `test` = `node --test test/*.test.js` (**the glob is required on Node 25; keep it**), `start`, `voice`, `voice:audition`. Zero dependencies → no `npm ci`/`npm install` needed in CI (no lockfile; do not add one). Just run `npm test`.
 - Local Node is 25.5.0; CI uses Node LTS (`lts/*`). The test uses only `node:test`/`node:assert/strict`, fine on both.
-- The git status shows `_bmad-output/implementation-artifacts/sprint-status.yaml` untracked (planning artifact; not part of this story's deliverable).
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` was untracked when this story was written; it is committed with this story (status tracking only, not part of the deliverable).
 
 ### Key design points the workflow must get right
 1. **Both branches are tested on every push to either branch** (architecture D8): a red `next` blocks a `main` deploy too, by design — a single deploy publishes both trees, so a broken branch must not publish.
@@ -156,8 +176,11 @@ claude-sonnet-5-5
 - .github/dependabot.yml (new)
 - CHANGELOG.md (new)
 - README.md (modified)
-- _bmad-output/implementation-artifacts/sprint-status.yaml (status)
+- _bmad-output/implementation-artifacts/sprint-status.yaml (new; status)
+- _bmad-output/implementation-artifacts/1-1-test-gated-deploy-with-a-preview-channel.md (this story)
+- _bmad-output/implementation-artifacts/deferred-work.md (new; code review deferrals)
 
 ### Change Log
 
 - 2026-12-05: Added Pages pipeline, dependabot, CHANGELOG, README deploy docs; created `next` branch.
+- 2026-12-07: Code review fixes: deploy pins the SHAs the test job tested; `ls-remote` errors fail the run instead of dropping `next`; `stamp()` no longer masks errors; root-anchored rsync excludes (+ `.gitignore`); dispatch limited to `main`/`next`; Dependabot targets `next`; README documents the combined-site risk and environment timing.

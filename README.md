@@ -45,7 +45,7 @@ To change what the co-pilot says, edit `js/lines.js` and re-run `npm run voice`.
 
 ## Deploying
 
-Pushes to `main` or `next` run `.github/workflows/pages.yml`: it runs `npm test` on **both** branches, and only if both are green does it publish one site:
+Pushes to `main` or `next` run `.github/workflows/pages.yml`: it runs `npm test` on **both** branches (just `main` while `next` doesn't exist), and only if both are green does it publish one site, built from exactly the commits that were tested:
 
 - **Live Game** (`main`): https://matcrostrat.github.io/flyingtolearn/
 - **Preview** (`next`): https://matcrostrat.github.io/flyingtolearn/next/ (mirrors `main` until `next` exists)
@@ -54,11 +54,16 @@ A red test on either branch blocks the deploy, so the Live Game keeps serving th
 
 Branch flow: feature branch → `next` → play it on the Preview → fast-forward `main` → tag `r<N>`.
 
+Because Live and Preview are one site, every run republishes both. Two consequences to keep in mind:
+
+- A push to `next` runs **`next`'s copy** of `pages.yml`, and that run republishes the Live Game too. Review workflow changes on `next` as carefully as on `main`.
+- A red test on `next` blocks deploys from `main` as well. To ship an urgent Live fix, fix or revert `next` first.
+
 ### One-time setup (do these in order)
 
 1. Merge the workflow to `main` **first**. Until it is on `main`, the old branch deploy keeps serving, so there is no gap.
 2. Then Settings → Pages → Source → **GitHub Actions**. Doing this before step 1 takes the Live Game down.
-3. Settings → Environments → github-pages → Deployment branches → add `next`. Without this, pushes to `next` are rejected by the environment.
+3. Settings → Environments → github-pages → Deployment branches → add `next`. Without this, pushes to `next` are rejected by the environment. The `github-pages` environment only appears after the first Actions deploy, so do this once step 2's first run has finished.
 
 ## Files
 
