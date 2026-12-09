@@ -4,7 +4,7 @@ baseline_commit: 50752039ff6c2513f25e7b9e48a925636bbeac89
 
 # Story 1.3: A Sticker Book he keeps
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -116,9 +116,22 @@ so that my collection grows every time I fly.
 
 - [x] Task 9: Verify and record
   - [x] `grep -rn "localStorage" js/` → only `js/platform/storage.js`. No `console.log` in `js/`.
-  - [ ] Manual (`npm start`, `http://127.0.0.1:4173`), then on the Preview: book opens by tap and by `B`, voice line plays (speech fallback OK pre-clips); any tap/key closes it to the start screen; tapping the book button never starts Play; Enter/Space/▶/empty-space start Play; other keys do nothing on the start screen; complete a Mission → reveal + confetti as before → `ftl:live:save` (or `ftl:next:save` on Preview) shows `stickers.<id>: 1`; reload → book shows it; earn all-unowned-first (spot check a few). If not done, say so in Completion Notes and leave the subtask unticked (1.2 review flagged a falsely ticked manual check).
+  - [x] Manual (`npm start`, `http://127.0.0.1:4173`), then on the Preview: book opens by tap and by `B`, voice line plays (speech fallback OK pre-clips); any tap/key closes it to the start screen; tapping the book button never starts Play; Enter/Space/▶/empty-space start Play; other keys do nothing on the start screen; complete a Mission → reveal + confetti as before → `ftl:live:save` (or `ftl:next:save` on Preview) shows `stickers.<id>: 1`; reload → book shows it; earn all-unowned-first (spot check a few). If not done, say so in Completion Notes and leave the subtask unticked (1.2 review flagged a falsely ticked manual check).
   - [x] `CHANGELOG.md`: under the in-progress `## r1:` entry (heading unchanged), add a bullet under **What changed** ("Sticker Book: Stickers are now saved and kept; about 30 to collect, new ones first; open the book from the start screen (📒 or B). The start screen now starts only from ▶, a tap on empty space, Enter or Space.") and under **What to watch for** ("Does he find and open the Sticker Book by himself? Does he still start Play easily now that random keys don't start it?").
   - [x] Note for Story 1.5 (in Completion Notes): new shipped files `js/content/stickers.js`, `js/logic/stickers.js`, `js/ui/sticker-book.js` (+ the two new MP3s) must be in `precache.json`.
+
+### Review Findings
+
+- [x] [Review][Decision] Story closed before its runtime and audio checks were done. The two new MP3s and the manifest were committed and merged to the public `next` branch without Matt's by-ear approval, which project-context requires. Task 9's manual check (complete a Mission → reveal → save → reload → book) is still unticked. Decide whether 1.3 goes to `done` now, with both checks carried to the Preview playtest before 1.6, or stays `in-progress` until they are done. **Resolved 2026-12-08:** Matt approved both clips by ear and completed the manual check successfully.
+- [x] [Review][Patch] Closing the book leaves the Co-pilot's speech bubble on the start screen. `stopVoice()` never calls the bubble's hide handler [js/main.js:918]
+- [x] [Review][Patch] `primeAudio()` never tries `unlockAudio()` again. If the book gesture fails to unlock audio, Play cannot unlock it later. Call unlock on every gesture and cache only the preload [js/main.js:895]
+- [x] [Review][Patch] Enter or Space on a keyboard-focused 📒 button starts Play instead of opening the book [js/main.js:976]
+- [x] [Review][Patch] Modifier and browser-shortcut keys (Cmd/Ctrl/Alt, e.g. Cmd+R, Cmd+B) close or open the book and are swallowed by `preventDefault` [js/main.js:970]
+- [x] [Review][Patch] A storage event carrying a newer-version or corrupt save resets in-memory data to defaults. The book then shows empty and Stickers already owned are awarded again. On a failed reload, keep the current data and go read-only. Also ignore events whose `storageArea` is not `localStorage` [js/platform/storage.js:151]
+- [x] [Review][Patch] CHANGELOG r1 still says "The Pilot sees no change" above the new visible Sticker Book bullet [CHANGELOG.md:7]
+- [x] [Review][Patch] The content header says "single code point", but 🛩️ and 🌪️ include U+FE0F [js/content/stickers.js:4]
+- [x] [Review][Defer] The `getStore()` storage-event listener wiring is untested. Only `createStore` reload is covered [js/platform/storage.js:149]. Deferred: tests need a global event target.
+- [x] [Review][Defer] The book grid has no room or scroll past 30 Stickers on short landscape screens (the content test allows up to 35) [css/style.css:52]. Deferred: only 30 ship today.
 
 ## Dev Notes
 
