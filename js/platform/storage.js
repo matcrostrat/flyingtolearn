@@ -144,6 +144,17 @@ export function getStore() {
   if (!shared) {
     shared = createStore();
     shared.load();
+    // Another tab on the same channel wrote: reload so our next update starts from its data.
+    try {
+      const ownKey = saveKey(shared.status().channel);
+      if (typeof globalThis.addEventListener === 'function') {
+        globalThis.addEventListener('storage', (e) => {
+          if (e.key === ownKey) shared.load();
+        });
+      }
+    } catch (e) {
+      logError('storage listener failed', e);
+    }
   }
   return shared;
 }

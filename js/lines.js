@@ -54,6 +54,8 @@ export const LINES = {
   complete_count: "You counted so many birds today!",
   complete_sort: "You found so many round things!",
   complete_3: "What a great pilot you are!",
+  sticker_book: "Look at all your stickers! Let's fly and get more!",
+  sticker_book_empty: "Your sticker book is waiting! Fly a mission to earn your first sticker!",
   refuel: "Our plane needs to land and refuel. Great flying today, pilot! See you next time!",
 };
 
