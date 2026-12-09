@@ -35,7 +35,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: "2026-11-25 17:19"
-last_updated: "2026-12-07 00:00"
+last_updated: "2026-12-08"
 project: "Flying to Learn"
 project_key: NOKEY
 tracking_system: file-system
@@ -44,8 +44,8 @@ story_location: _bmad-output/implementation-artifacts
 development_status:
   epic-1: in-progress
   1-1-test-gated-deploy-with-a-preview-channel: done
-  1-2-saved-data-that-is-never-lost: backlog
-  1-3-a-sticker-book-he-keeps: backlog
+  1-2-saved-data-that-is-never-lost: done
+  1-3-a-sticker-book-he-keeps: ready-for-dev
   1-4-every-round-is-recorded: backlog
   1-5-installs-to-the-home-screen-plays-offline-updates-only-at-start: backlog
   1-6-release-r1-to-the-live-game: backlog
