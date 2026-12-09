@@ -125,9 +125,25 @@ test('store: a second load() picks up another tab and the next update keeps both
   a.load();
   b.load();
   a.update(inc('trex'));
-  b.load(); // what the storage-event listener does
+  b.reload(); // what the storage-event listener does
   b.update(inc('rocket'));
   const saved = JSON.parse(storage.map.get(KEY)).stickers;
   assert.equal(saved.trex, 1);
   assert.equal(saved.rocket, 1);
+});
+
+test('store: reload() of a newer or corrupt save keeps in-memory stickers and stops writing', () => {
+  for (const bad of ['{"v":999,"stickers":{}}', 'not json']) {
+    const storage = fakeStorage();
+    const store = createStore({ storage, channel: 'live', onError: () => {} });
+    store.load();
+    store.update(inc('trex'));
+    storage.map.set(KEY, bad); // another tab wrote something this build can't use
+    store.reload();
+    assert.ok(store.isReadOnly());
+    assert.equal(store.get().stickers.trex, 1);
+    store.update(inc('rocket'));
+    assert.equal(store.get().stickers.rocket, 1);
+    assert.equal(storage.map.get(KEY), bad);
+  }
 });

@@ -13,3 +13,8 @@
 - Save write failures (`setItem` throwing in `update`) are logged but not reflected in `store.status()`, so the Grown-up Area can't tell that memory and disk have drifted. Address with the Grown-up Area read-only/notice work (`js/platform/storage.js:104-108`).
 - Backup keys `ftl:<channel>:backup:v<N>` are never pruned; they consume quota and make a later quota failure (which forces read-only after migration) more likely. Revisit when the first real migration ships (`js/platform/storage.js:68`).
 - **RESOLVED by Story 1.3 (storage-event reload in `getStore()`).** Two tabs/windows on the same channel overwrite each other (last writer wins): each store loads once at boot and `update()` writes its whole in-memory copy, so Stickers earned in another open tab are silently lost (`js/platform/storage.js:91-109`). Reason deferred: Nothing writes to the save yet and Story 1.3 is where Sticker writes start; we can decide how to merge them there. Options: listen for the `storage` event and reload, or re-read + merge (e.g. max per Sticker count) before each write.
+
+## Deferred from: code review of 1-3-a-sticker-book-he-keeps.md (2026-12-08)
+
+- The `getStore()` storage-event listener (the `ownKey` match and the `globalThis.addEventListener` guard) has no test. `test/stickers.test.js` only checks that `createStore` reloads when `load()` is called by hand. A test needs a fake global event target (`js/platform/storage.js:149-155`).
+- The Sticker Book grid has no room or scroll for more than 30 Stickers. In landscape, 6 rows at 13vh, plus gaps and the Back button, go past 100vh on short screens, and `.overlay` has no overflow handling. Revisit when content grows past 30 (the content test allows 35) (`css/style.css` `#book-grid`).
