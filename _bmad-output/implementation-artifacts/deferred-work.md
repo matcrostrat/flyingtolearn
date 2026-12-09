@@ -7,3 +7,9 @@
 - **Service workers at `/` and `/next/` share one origin.** The root SW scope covers `/next/`, and CacheStorage is per origin. Story 1.5 must scope the SWs and use distinct cache names per tree.
 - **The publish list is a denylist.** Any new root directory or dotfile is published unless it is added to the rsync excludes. Consider switching to an allowlist (`index.html`, `js/`, `css/`, `audio/`, `CHANGELOG.md`, …).
 - **Actions are pinned by major tag, not commit SHA.** The deploy job holds `pages: write` and `id-token: write`. Consider pinning to SHAs and letting Dependabot bump them.
+
+## Deferred from: code review of 1-2-saved-data-that-is-never-lost.md (2026-12-07)
+
+- Save write failures (`setItem` throwing in `update`) are logged but not reflected in `store.status()`, so the Grown-up Area can't tell that memory and disk have drifted. Address with the Grown-up Area read-only/notice work (`js/platform/storage.js:104-108`).
+- Backup keys `ftl:<channel>:backup:v<N>` are never pruned; they consume quota and make a later quota failure (which forces read-only after migration) more likely. Revisit when the first real migration ships (`js/platform/storage.js:68`).
+- Two tabs/windows on the same channel overwrite each other (last writer wins): each store loads once at boot and `update()` writes its whole in-memory copy, so Stickers earned in another open tab are silently lost (`js/platform/storage.js:91-109`). Reason deferred: Nothing writes to the save yet and Story 1.3 is where Sticker writes start; we can decide how to merge them there. Options: listen for the `storage` event and reload, or re-read + merge (e.g. max per Sticker count) before each write.

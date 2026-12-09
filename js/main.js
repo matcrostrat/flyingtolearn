@@ -5,6 +5,7 @@
 import { initInput, steerIntent } from './input.js';
 import { say, stopVoice, unlockAudio, preloadVoice, setBubbleHandler, sfx } from './audio.js';
 import { pick } from './lines.js';
+import { getStore, requestPersist } from './platform/storage.js';
 import {
   ROUNDS_PER_MISSION,
   newCountRound,
@@ -15,6 +16,14 @@ import {
   softBounds,
   chooseCloud,
 } from './missions.js';
+
+// Saved data: loaded/migrated at boot. Not used for gameplay yet (Story 1.3).
+let store = null;
+try {
+  store = getStore();
+} catch (e) {
+  console.error('[ftl]', 'store init failed', e);
+}
 
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 const STICKERS = ['🛩️', '🦖', '🚀', '🌋', '🌈', '🐘', '🦕', '🪐', '🐬', '🦁', '🌪️', '🐢'];
@@ -879,6 +888,7 @@ async function begin() {
   } catch (e) {
     console.warn(e);
   }
+  requestPersist(); // fire-and-forget, best effort
   $('start').hidden = true;
   sfx.sparkle(); // instant feedback while voice clips load
   await Promise.race([preloadVoice(), wait(3)]);
