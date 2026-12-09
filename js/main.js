@@ -5,6 +5,10 @@
 import { initInput, steerIntent } from './input.js';
 import { say, stopVoice, unlockAudio, preloadVoice, setBubbleHandler, sfx } from './audio.js';
 import { pick } from './lines.js';
+import { getStore, requestPersist } from './platform/storage.js';
+import { STICKERS, STICKER_IDS } from './content/stickers.js';
+import { award, bookSlots } from './logic/stickers.js';
+import { renderStickerBook } from './ui/sticker-book.js';
 import {
   ROUNDS_PER_MISSION,
   newCountRound,
@@ -16,8 +20,18 @@ import {
   chooseCloud,
 } from './missions.js';
 
+// Saved data: loaded/migrated at boot. Stickers are written through it at Mission completion.
+let store = null;
+try {
+  store = getStore();
+} catch (e) {
+  console.error('[ftl]', 'store init failed', e);
+}
+
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-const STICKERS = ['🛩️', '🦖', '🚀', '🌋', '🌈', '🐘', '🦕', '🪐', '🐬', '🦁', '🌪️', '🐢'];
+const STICKER_ART = Object.fromEntries(STICKERS.map((s) => [s.id, s.art]));
+const localOwned = {}; // fallback only if the store failed to start
+const owned = () => (store ? store.get().stickers : localOwned);
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -107,7 +121,7 @@ function renderProgress() {
 
 function show(id) {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  for (const o of ['start', 'picker', 'sticker']) $(o).hidden = o !== id;
+  for (const o of ['start', 'picker', 'sticker', 'sticker-book']) $(o).hidden = o !== id;
 }
 
 // ---------- Mission control (cancellable async scripts) ----------
@@ -355,9 +369,16 @@ function updateSort(dt) {
 async function completeMission(kind) {
   sfx.fanfare();
   for (let i = 0; i < 4; i++) setTimeout(() => burst(W * (0.2 + Math.random() * 0.6), H * 0.3, 60, true), i * 200);
-  const sticker = STICKERS[Math.floor(Math.random() * STICKERS.length)];
-  stickers.push(sticker);
-  $('sticker-art').textContent = sticker;
+  const id = award(owned(), STICKER_IDS);
+  if (store) {
+    store.update((d) => {
+      d.stickers[id] = (d.stickers[id] ?? 0) + 1;
+    });
+  } else {
+    localOwned[id] = (localOwned[id] ?? 0) + 1;
+  }
+  stickers.push(id);
+  $('sticker-art').textContent = STICKER_ART[id];
   $('sticker-next').hidden = true;
   $('hud').hidden = true;
   show('sticker');
@@ -377,7 +398,7 @@ function leaveSticker() {
 function showPicker() {
   abortMission();
   $('hud').hidden = true;
-  $('shelf').innerHTML = stickers.map((s) => `<span>${s}</span>`).join('');
+  $('shelf').innerHTML = stickers.map((id) => `<span>${STICKER_ART[id]}</span>`).join('');
   selectCard(selected);
   show('picker');
   say('pick_mission');
@@ -871,17 +892,43 @@ function skipIntro() {
   stopVoice();
   return true;
 }
+let voiceReady = null; // preload promise, created once
+function primeAudio() {
+  // Call synchronously inside a gesture: unlock first, then preload (which needs the AudioContext).
+  if (voiceReady) return voiceReady;
+  try {
+    unlockAudio();
+  } catch (e) {
+    console.error('[ftl]', 'audio unlock failed', e);
+  }
+  voiceReady = preloadVoice();
+  return voiceReady;
+}
+
+let bookReadyAt = 0;
+function openBook() {
+  if (started) return;
+  primeAudio();
+  const slots = bookSlots(owned(), STICKERS);
+  renderStickerBook($('book-grid'), slots);
+  show('sticker-book');
+  bookReadyAt = performance.now() + 400; // the opening tap/key can't close it at once
+  say(slots.some((s) => s.count > 0) ? 'sticker_book' : 'sticker_book_empty');
+}
+function closeBook() {
+  if (performance.now() < bookReadyAt) return;
+  stopVoice();
+  show('start');
+}
+
 async function begin() {
   if (started) return;
   started = true;
-  try {
-    unlockAudio(); // synchronous: must run inside the tap/key gesture
-  } catch (e) {
-    console.warn(e);
-  }
+  primeAudio(); // synchronous: must run inside the tap/key gesture
+  requestPersist(); // fire-and-forget, best effort
   $('start').hidden = true;
   sfx.sparkle(); // instant feedback while voice clips load
-  await Promise.race([preloadVoice(), wait(3)]);
+  await Promise.race([voiceReady, wait(3)]);
   introPlaying = true;
   await say('hello_1');
   if (introPlaying) await say('hello_2');
@@ -891,7 +938,15 @@ async function begin() {
 $('start-btn').addEventListener('click', begin);
 canvas.addEventListener('pointerdown', skipIntro);
 $('start').addEventListener('click', (e) => {
-  if (e.target !== $('start-btn')) begin();
+  if (!e.target.closest('button')) begin();
+});
+$('book-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  openBook();
+});
+$('sticker-book').addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeBook();
 });
 
 let selected = 0;
@@ -912,8 +967,21 @@ $('sticker').addEventListener('click', (e) => {
 $('home').addEventListener('click', showPicker);
 
 window.addEventListener('keydown', (e) => {
+  if (!$('sticker-book').hidden) {
+    if (e.repeat) return;
+    e.preventDefault();
+    closeBook();
+    return;
+  }
   if (!started) {
-    begin();
+    if (e.repeat) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault(); // a focused button must not also be "clicked"
+      begin();
+    } else if (e.key === 'b' || e.key === 'B') {
+      e.preventDefault();
+      openBook();
+    }
     return;
   }
   if (e.repeat) return;

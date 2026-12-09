@@ -293,3 +293,63 @@ body {
     font-size: 17px;
   }
 }
+
+/* ---------- Sticker Book ---------- */
+.book-btn {
+  width: 80px;
+  height: 80px;
+  font-size: 42px;
+}
+
+#book-grid {
+  display: grid;
+  grid-template-columns: repeat(6, min(11vw, 13vh));
+  gap: min(1.6vw, 2vh);
+  justify-content: center;
+}
+
+.book-cell {
+  position: relative;
+  width: min(11vw, 13vh);
+  height: min(11vw, 13vh);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: min(6.5vw, 8vh);
+  box-sizing: border-box;
+}
+
+.book-cell.owned {
+  background: var(--card);
+  box-shadow: 0 4px 0 rgba(31, 59, 87, 0.15);
+}
+
+.book-cell.empty {
+  border: 4px dashed rgba(31, 59, 87, 0.18);
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.book-badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+  font-family: var(--font);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+@media (orientation: portrait) {
+  #book-grid {
+    grid-template-columns: repeat(5, min(15vw, 10vh));
+  }
+  .book-cell {
+    width: min(15vw, 10vh);
+    height: min(15vw, 10vh);
+    font-size: min(9vw, 6vh);
+  }
+}

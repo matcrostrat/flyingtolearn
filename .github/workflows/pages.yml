@@ -2,6 +2,7 @@ name: pages
 
 # Live Game = main (site root). Preview = next (site/next/).
 # Both branches are tested on every push; a red test on either blocks the deploy.
+# deploy publishes exactly the commits test tested (SHAs passed as job outputs).
 on:
   push:
     branches: [main, next]
@@ -16,7 +17,13 @@ concurrency:
 
 jobs:
   test:
+    # A dispatch from any other ref would run that ref's workflow logic; refuse it.
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/next'
     runs-on: ubuntu-latest
+    outputs:
+      main_sha: ${{ steps.shas.outputs.main }}
+      next_sha: ${{ steps.shas.outputs.next }}
+      has_next: ${{ steps.next.outputs.exists }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -25,14 +32,24 @@ jobs:
       - id: next
         name: Does origin/next exist?
         run: |
-          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" next >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          fi
+          # exit 0 = exists, 2 = no such branch; anything else is a real error.
+          rc=0
+          git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" next >/dev/null || rc=$?
+          case "$rc" in
+            0) echo "exists=true" >> "$GITHUB_OUTPUT" ;;
+            2) echo "exists=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::git ls-remote failed (exit $rc); refusing to guess whether next exists"; exit 1 ;;
+          esac
       - if: steps.next.outputs.exists == 'true'
         uses: actions/checkout@v6
         with:
           ref: next
           path: next
+      - id: shas
+        name: Record tested SHAs
+        run: |
+          echo "main=$(git -C main rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ -d next ]; then echo "next=$(git -C next rev-parse HEAD)" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
@@ -57,29 +74,26 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: main
+          ref: ${{ needs.test.outputs.main_sha }}
           path: main
-      - id: next
-        name: Does origin/next exist?
-        run: |
-          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" next >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.next.outputs.exists == 'true'
+      - if: needs.test.outputs.has_next == 'true'
         uses: actions/checkout@v6
         with:
-          ref: next
+          ref: ${{ needs.test.outputs.next_sha }}
           path: next
       - name: Assemble site/
         run: |
           set -euo pipefail
           # Order matters: keep CHANGELOG.md, drop every other *.md, drop tooling/planning dirs.
+          # Leading "/" anchors a pattern to the tree root, so nested runtime dirs named
+          # e.g. scripts/ or test/ are still published.
           EXCLUDES=(
             --include='/CHANGELOG.md'
-            --exclude='.git/' --exclude='.github/' --exclude='scripts/'
-            --exclude='test/' --exclude='_bmad-output/' --exclude='audition/'
-            --exclude='node_modules/' --exclude='.env*' --exclude='*.md'
-            --exclude='package.json' --exclude='package-lock.json'
+            --exclude='/.git' --exclude='/.github/' --exclude='/.gitignore'
+            --exclude='/scripts/' --exclude='/test/' --exclude='/_bmad-output/'
+            --exclude='/audition/' --exclude='/node_modules/'
+            --exclude='/package.json' --exclude='/package-lock.json'
+            --exclude='.env*' --exclude='*.md'
           )
           NEXT_SRC=next
           [ -d next ] || NEXT_SRC=main   # fallback: Preview mirrors main
@@ -87,8 +101,14 @@ jobs:
           rsync -a "${EXCLUDES[@]}" main/ site/
           rsync -a "${EXCLUDES[@]}" "$NEXT_SRC"/ site/next/
           # __BUILD__ stamping: each tree gets its own branch's short sha.
-          # No-op until sw.js exists (Story 1.5).
-          stamp() { [ -f "$1/sw.js" ] && sed -i "s/__BUILD__/$(git -C "$2" rev-parse --short HEAD)/g" "$1/sw.js" || true; }
+          # No-op only when sw.js is absent (until Story 1.5); any other failure fails the run.
+          stamp() {
+            [ -f "$1/sw.js" ] || return 0
+            local sha
+            sha=$(git -C "$2" rev-parse --short HEAD)
+            [ -n "$sha" ] || { echo "::error::empty build sha for $2"; exit 1; }
+            sed -i "s/__BUILD__/$sha/g" "$1/sw.js"
+          }
           stamp site main
           stamp site/next "$NEXT_SRC"
           find site -maxdepth 2 | sort
