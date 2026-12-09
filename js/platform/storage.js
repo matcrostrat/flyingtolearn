@@ -133,10 +133,21 @@ export function createStore(opts = {}) {
     }
   }
 
+  /** Re-read after another tab wrote. If that save can't be used here (newer version, corrupt),
+   *  keep what we already have in memory and stop writing, rather than resetting to an empty save. */
+  function reload() {
+    const prev = data;
+    load();
+    if (readOnly) {
+      data = prev;
+      snapshot = null;
+    }
+  }
+
   const isReadOnly = () => readOnly;
   const status = () => ({ readOnly, reason, channel });
 
-  return { load, get, update, isReadOnly, status };
+  return { load, reload, get, update, isReadOnly, status };
 }
 
 let shared = null;
@@ -149,7 +160,9 @@ export function getStore() {
       const ownKey = saveKey(shared.status().channel);
       if (typeof globalThis.addEventListener === 'function') {
         globalThis.addEventListener('storage', (e) => {
-          if (e.key === ownKey) shared.load();
+          if (e.key !== ownKey) return;
+          if (e.storageArea && e.storageArea !== globalThis.localStorage) return;
+          shared.reload();
         });
       }
     } catch (e) {

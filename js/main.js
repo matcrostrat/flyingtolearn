@@ -892,14 +892,16 @@ function skipIntro() {
   stopVoice();
   return true;
 }
-let voiceReady = null; // preload promise, created once
+let voiceReady = null; // preload promise, created once after a successful unlock
 function primeAudio() {
   // Call synchronously inside a gesture: unlock first, then preload (which needs the AudioContext).
+  // A failed unlock is retried on the next gesture (e.g. Play after the Sticker Book).
   if (voiceReady) return voiceReady;
   try {
     unlockAudio();
   } catch (e) {
     console.error('[ftl]', 'audio unlock failed', e);
+    return Promise.resolve();
   }
   voiceReady = preloadVoice();
   return voiceReady;
@@ -917,18 +919,20 @@ function openBook() {
 }
 function closeBook() {
   if (performance.now() < bookReadyAt) return;
-  stopVoice();
+  stopVoice(); // doesn't fire the bubble's hide handler, so hide it here
+  clearTimeout(bubbleTimer);
+  $('bubble').classList.add('hidden');
   show('start');
 }
 
 async function begin() {
   if (started) return;
   started = true;
-  primeAudio(); // synchronous: must run inside the tap/key gesture
+  const ready = primeAudio(); // synchronous: must run inside the tap/key gesture
   requestPersist(); // fire-and-forget, best effort
   $('start').hidden = true;
   sfx.sparkle(); // instant feedback while voice clips load
-  await Promise.race([voiceReady, wait(3)]);
+  await Promise.race([ready, wait(3)]);
   introPlaying = true;
   await say('hello_1');
   if (introPlaying) await say('hello_2');
@@ -966,18 +970,23 @@ $('sticker').addEventListener('click', (e) => {
 });
 $('home').addEventListener('click', showPicker);
 
+// Browser shortcuts (Cmd/Ctrl/Alt + key) and bare modifier/Tab presses are left to the browser.
+const BARE_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab']);
+const isShortcut = (e) => e.metaKey || e.ctrlKey || e.altKey || BARE_KEYS.has(e.key);
+
 window.addEventListener('keydown', (e) => {
   if (!$('sticker-book').hidden) {
-    if (e.repeat) return;
+    if (e.repeat || isShortcut(e)) return;
     e.preventDefault();
     closeBook();
     return;
   }
   if (!started) {
-    if (e.repeat) return;
+    if (e.repeat || isShortcut(e)) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault(); // a focused button must not also be "clicked"
-      begin();
+      if (e.target === $('book-btn')) openBook();
+      else begin();
     } else if (e.key === 'b' || e.key === 'B') {
       e.preventDefault();
       openBook();
