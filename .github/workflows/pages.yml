@@ -101,13 +101,15 @@ jobs:
           rsync -a "${EXCLUDES[@]}" main/ site/
           rsync -a "${EXCLUDES[@]}" "$NEXT_SRC"/ site/next/
           # __BUILD__ stamping: each tree gets its own branch's short sha.
-          # No-op only when sw.js is absent (until Story 1.5); any other failure fails the run.
+          # No-op only when sw.js is absent (main has none until r1 is promoted); any other failure fails the run.
           stamp() {
             [ -f "$1/sw.js" ] || return 0
             local sha
             sha=$(git -C "$2" rev-parse --short HEAD)
             [ -n "$sha" ] || { echo "::error::empty build sha for $2"; exit 1; }
             sed -i "s/__BUILD__/$sha/g" "$1/sw.js"
+            grep -q "const BUILD = '$sha';" "$1/sw.js" || { echo "::error::$1/sw.js was not stamped with $sha"; exit 1; }
+            if grep -q "__BUILD__" "$1/sw.js"; then echo "::error::__BUILD__ still present in $1/sw.js"; exit 1; fi
           }
           stamp site main
           stamp site/next "$NEXT_SRC"

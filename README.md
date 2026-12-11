@@ -24,10 +24,20 @@ Each mission has 6 rounds and ends with a sticker.
 
 ```bash
 npm start        # serves on http://localhost:4173
-npm test         # unit tests for mission logic (node --test)
+npm test         # unit tests (node --test)
+npm run precache # regenerate precache.json (see Releasing)
+npm run icons    # regenerate img/icons/*.png (placeholder art)
 ```
 
-No build step and no dependencies. It's plain HTML, CSS and ES modules.
+No build step and no dependencies. It's plain HTML, CSS and ES modules. The service worker is not registered on `localhost`/`127.0.0.1`, so local play never caches.
+
+## Install on the iPad
+
+Open the game in Safari, tap Share → **Add to Home Screen**, and play from that icon. Do this before playing: the home-screen app and Safari keep separate saves. After one online load it works offline. Updates download quietly and apply the next time the game starts (close and reopen the app).
+
+## Releasing
+
+Run `npm run precache` after adding, removing or regenerating any shipped file (`js/ css/ audio/ img/`, `index.html`, `manifest.webmanifest`); `npm test` fails if `precache.json` is out of date. The `RELEASE` in `sw.js` must match the top `CHANGELOG.md` heading. CI stamps `__BUILD__` in `sw.js` with each branch's short sha.
 
 ## Co-pilot voice
 
@@ -72,6 +82,9 @@ Because Live and Preview are one site, every run republishes both. Two consequen
 - `js/audio.js`: voice clips and speech fallback, plus synthesized sound effects
 - `js/input.js`: keyboard and pointer steering
 - `js/lines.js`: the co-pilot talk track
+- `js/platform/sw-register.js`: registers the service worker; applies updates only on the start screen
+- `sw.js`, `precache.json`, `manifest.webmanifest`: offline cache, its file list, home-screen install
+- `scripts/gen-precache.mjs`, `scripts/gen-icons.mjs`: generate `precache.json` and the placeholder icons
 - `scripts/gen-voice.mjs`: generates the OpenAI voice clips
 - `.github/workflows/pages.yml`: test-gated deploy (Live + Preview)
 - `CHANGELOG.md`: release notes, newest first
