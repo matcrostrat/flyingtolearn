@@ -26,7 +26,7 @@
 
 ## Deferred from: code review of 1-5-installs-to-the-home-screen-plays-offline-updates-only-at-start.md (2026-12-10)
 
-- No SW kill switch: if `sw.js` is removed or reverted after devices installed it, the update check 404s and clients stay on the last cached build forever; `stamp()` silently no-ops when `sw.js` is absent. Decide before r1 promotion (Story 1.6): fail CI once a channel has shipped a SW, or keep a self-unregistering `sw.js` ready (`.github/workflows/pages.yml:106`).
+- **RESOLVED 2026-12-10 (`scripts/sw-kill-switch.js` + deploy guard in `pages.yml`, README "Service worker kill switch").** No SW kill switch: if `sw.js` is removed or reverted after devices installed it, the update check 404s and clients stay on the last cached build forever; `stamp()` silently no-ops when `sw.js` is absent. Decide before r1 promotion (Story 1.6): fail CI once a channel has shipped a SW, or keep a self-unregistering `sw.js` ready (`.github/workflows/pages.yml:106`).
 - An active SW whose cache was evicted never refills it (misses just go to the network), so offline silently stops working until a new build ships. Home-screen storage is rarely evicted; revisit after the iPad playtest (`sw.js:64`).
 - `precache()` downloads ~77 files strictly one at a time with `cache: 'reload'`, lengthening the window where the first install can be killed on a slow iPad connection. Measure on the Preview; consider small-batch concurrency (`sw.js:30`).
 - `registerServiceWorker` orchestration (load deferral, `updatefound`/`statechange` wiring, reload guard, `hadController`) has no automated test; only `isLocalHost`/`shouldApplyUpdate` do. Needs fake `navigator.serviceWorker`/registration (`js/platform/sw-register.js`).

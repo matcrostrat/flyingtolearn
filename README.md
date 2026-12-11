@@ -39,6 +39,16 @@ Open the game in Safari, tap Share → **Add to Home Screen**, and play from tha
 
 Run `npm run precache` after adding, removing or regenerating any shipped file (`js/ css/ audio/ img/`, `index.html`, `manifest.webmanifest`); `npm test` fails if `precache.json` is out of date. The `RELEASE` in `sw.js` must match the top `CHANGELOG.md` heading. CI stamps `__BUILD__` in `sw.js` with each branch's short sha.
 
+### Service worker kill switch
+
+Never just delete `sw.js`: installed iPads would keep serving their last cached build forever. The deploy fails if a tree has no `sw.js` while its page still registers one, or while a real `sw.js` is being served at that path.
+
+If the deployed service worker is broken or has to go:
+
+1. `cp scripts/sw-kill-switch.js sw.js`, and set its `RELEASE` to the top `CHANGELOG.md` release (`npm test` checks this).
+2. Commit and deploy as usual (to `next` first if the Preview is what needs it). Each device that next opens the game installs it; it takes over at once, deletes that channel's `ftl-*` caches and unregisters, so the game loads from the network.
+3. To drop the service worker for good, also remove the `registerServiceWorker` call in `js/main.js` (and `js/platform/sw-register.js`). Leave the kill switch deployed for a few weeks so every device picks it up; only then can `sw.js` be deleted.
+
 ## Co-pilot voice
 
 The co-pilot's voice is **AI-generated** (OpenAI TTS, voice `shimmer`). Clips are generated ahead of time into `audio/`, so the game never calls an API while he plays. If a clip is missing, the game falls back to the browser's built-in speech.
