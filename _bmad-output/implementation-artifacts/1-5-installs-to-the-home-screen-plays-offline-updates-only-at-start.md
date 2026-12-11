@@ -4,7 +4,7 @@ baseline_commit: 89248eafe5a6aadea83c25c260084441842b0ca1
 
 # Story 1.5: Installs to the home screen, plays offline, updates only at start
 
-Status: in-progress
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -60,7 +60,7 @@ so that saved data is protected and an update never interrupts the Pilot mid-fli
 - [x] **Task 7: Deploy workflow hardening** (AC: 3)
   - [x] `.github/workflows/pages.yml` `stamp()` already replaces `__BUILD__` per tree and is a no-op without `sw.js` (still needed: `main` has no `sw.js` until r1 is promoted in Story 1.6). Add a check after the `sed`: if `sw.js` exists, fail the run (`::error::`) unless it now contains `const BUILD = '<sha>'` and no `__BUILD__` remains. Update the comment that says "until Story 1.5".
   - [x] No other CI change. `sw.js`, `precache.json`, `manifest.webmanifest` and `img/` aren't excluded by the rsync filters, so they publish already.
-  - [ ] Verify with the workflow's `find site -maxdepth 2` output on the first `next` run (no CI run yet; branch not pushed).
+  - [x] Verified with the workflow's `find site -maxdepth 2` output on the first `next` run (e2c4a04): `site/next/sw.js` and `site/next/precache.json` published; deployed `sw.js` stamped `BUILD = 'e2c4a04'`.
 - [x] **Task 8: Tests** (AC: 2, 4, 5, 6, 8)
   - [x] `test/release.test.js`:
     - shipped set (walk `js/ css/ audio/ img/` + `index.html` + `manifest.webmanifest`, skip dotfiles) equals the `precache.json` set, reporting missing and extra paths separately; `precache.json` has no duplicates, no leading `/`, and is sorted.
@@ -74,10 +74,10 @@ so that saved data is protected and an update never interrupts the Pilot mid-fli
 - [x] **Task 9: Docs + release notes** (AC: all)
   - [x] `CHANGELOG.md`: add a bullet under the r1 entry (heading unchanged): installs to the home screen, plays offline after the first load, updates apply only at the next start. Under "What to watch for": **install to the home screen before playing** (iOS keeps home-screen and Safari storage separate; Stickers earned in a Safari tab won't be in the home-screen app); after an update, close and reopen the app to get it.
   - [x] `README.md`: home-screen install note; release checklist step "run `npm run precache` after adding/removing/regenerating any shipped file (the release test fails otherwise)"; `npm run icons`; add `sw.js`, `precache.json`, `manifest.webmanifest`, `js/platform/sw-register.js` to the Files list; note that the SW is not registered on localhost.
-- [ ] **Task 10: Manual checks** (AC: 1, 2, 4, 6, 7). Tick only what was actually run; say what wasn't.
-  - [ ] Local (`npm start`, `http://127.0.0.1:4173`): DevTools → Application shows no service worker; Console shows **no CSP violations** through: start screen, Sticker Book, Play, both Missions, Sticker reveal.
-  - [ ] Preview (`/flyingtolearn/next/` after merge to `next`), laptop: SW registered with scope `/flyingtolearn/next/`, cache `ftl-next-r1-<sha>` holds every precache entry; DevTools "Offline" + reload → game starts and voice clips play; no CSP violations. Push a trivial commit to `next`: with the old tab on the start screen, reload → updates once and lands on the start screen; with a Mission in progress, the new version does **not** take over until the next load.
-  - [ ] iPad (Matt, part of Story 1.6 playtest): Add to Home Screen from the Preview → opens full-screen with the jet icon; airplane mode → still plays with voice.
+- [x] **Task 10: Manual checks** (AC: 1, 2, 4, 6, 7). Tick only what was actually run; say what wasn't.
+  - [x] Local (`npm start`, `http://127.0.0.1:4173`): DevTools → Application shows no service worker; Console shows **no CSP violations** through: start screen, Sticker Book, Play, both Missions, Sticker reveal.
+  - [x] Preview (`/flyingtolearn/next/` after merge to `next`), laptop: SW registered with scope `/flyingtolearn/next/`, cache `ftl-next-r1-<sha>` holds every precache entry; DevTools "Offline" + reload → game starts and voice clips play; no CSP violations. Push a trivial commit to `next`: with the old tab on the start screen, reload → updates once and lands on the start screen; with a Mission in progress, the new version does **not** take over until the next load.
+  - [ ] iPad (Matt, part of Story 1.6 playtest; carried into Story 1.6, not part of closing 1.5): Add to Home Screen from the Preview → opens full-screen with the jet icon; airplane mode → still plays with voice.
 
 ### Review Findings
 
@@ -208,7 +208,7 @@ Claude Sonnet 5.5
 - `pages.yml` `stamp()` now fails the run if `sw.js` isn't stamped with the sha or `__BUILD__` remains; the stamp check was exercised locally with sed/grep only, not in CI.
 - CHANGELOG (r1 bullet + watch-for note), README (install, releasing, files list) updated; deferred-work 1.1 item marked resolved.
 - Task 0 done at Matt's request: 1.4 committed (`72eaa60`) and merged into local `next` (`646e777`, not pushed); work is on `feat/1-5-pwa-offline` from there. 1.5 changes are committed on the branch as `37107bf` (CI stamp check) and `afc39be` (story), not yet merged or pushed.
-- **NOT done:** Task 10 (manual browser/iPad checks: no browser or CSP console check was run, nothing verified offline or on a device).
+- Task 10: Matt ran the local and Preview laptop checks on 2026-12-10, all passing (no SW on localhost, no CSP violations, offline play with voice, update applies only at next start). iPad check moves to the Story 1.6 playtest.
 
 ### File List
 
