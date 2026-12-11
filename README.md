@@ -13,6 +13,7 @@ A gentle side-scrolling flying game for a 5-year-old. Counting and sorting are w
 | Fly up / down | ↑ / ↓ (or W / S) | Point or drag where you want to go |
 | Pick a mission | ← / → then Enter (or 1 / 2) | Tap a card |
 | Back to missions | Esc | 🏠 button |
+| Sticker Book | B (start screen or mission picker) | 📒 button |
 
 **Missions**
 - ☁️🐦 **Bird Count:** fly through the cloud with the right number of birds. The first miss gets a gentle retry. On a second miss, the co-pilot counts along with him and then flies him through the right cloud.
@@ -33,7 +34,7 @@ No build step and no dependencies. It's plain HTML, CSS and ES modules. The serv
 
 ## Install on the iPad
 
-Open the game in Safari, tap Share → **Add to Home Screen**, and play from that icon. Do this before playing: the home-screen app and Safari keep separate saves. After one online load it works offline. Updates download quietly and apply the next time the game starts (close and reopen the app).
+Open the game in Safari, tap Share → **Add to Home Screen**, and play from that icon. Do this before playing: the home-screen app and Safari keep separate saves. After one online load it works offline. Updates download quietly and apply the next time the game starts. iOS keeps a home-screen app suspended in memory, so "starting" means fully closing it (swipe it away in the app switcher) and reopening it.
 
 ## Releasing
 
