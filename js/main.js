@@ -9,6 +9,7 @@ import { getStore, requestPersist } from './platform/storage.js';
 import { STICKERS, STICKER_IDS } from './content/stickers.js';
 import { award, bookSlots } from './logic/stickers.js';
 import { renderStickerBook } from './ui/sticker-book.js';
+import { outcomeFromMisses, streamTouch, skillRecord } from './logic/round.js';
 import {
   ROUNDS_PER_MISSION,
   newCountRound,
@@ -26,6 +27,19 @@ try {
   store = getStore();
 } catch (e) {
   console.error('[ftl]', 'store init failed', e);
+}
+
+const SKILL_COUNT = 'count.groups10';
+const SKILL_SORT = 'sort.shape';
+
+// One Skill Record per completed Round (D4). Never affects gameplay; nothing throws at the Pilot.
+function recordRound({ skillId, outcome }) {
+  if (!store) return; // store failed at boot: records are simply not kept
+  const rec = skillRecord(new Date(), skillId, outcome);
+  if (!rec) return console.error('[ftl]', 'bad round result', skillId, outcome);
+  store.update((d) => {
+    d.skills.push(rec);
+  });
 }
 
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
@@ -202,6 +216,7 @@ async function runCount() {
       round = res.round;
       if (res.outcome === 'correct') {
         celebrate(chosen, column);
+        recordRound({ skillId: SKILL_COUNT, outcome: outcomeFromMisses(round.misses) });
         await guard(say(pick('correct_')));
         break;
       }
@@ -259,6 +274,7 @@ async function countTogether(target) {
   const chosen = await guard(done);
   plane.autopilotY = null;
   celebrate(chosen || cloud, col);
+  recordRound({ skillId: SKILL_COUNT, outcome: 'g' });
   await guard(say('together_praise'));
 }
 
@@ -279,7 +295,7 @@ async function runSort() {
   await guard(say('intro_sort'));
   await new Promise((resolve, reject) => {
     const id = missionId;
-    sortActive = { state: { caught: 0, wrongStreak: 0 }, recent: [], nextSpawn: 0.2, resolve, id };
+    sortActive = { state: { caught: 0, wrongStreak: 0 }, recent: [], nextSpawn: 0.2, resolve, id, misses: 0 };
     // If the mission is aborted, the guard below rejects.
     const poll = () => {
       if (id !== missionId) return reject(ABORT);
@@ -329,6 +345,9 @@ function updateSort(dt) {
       if (sortActive && !sortActive.finished && Math.hypot(o.x - plane.x, bobY - plane.y) < catchR) {
         const res = evaluateSort(sortActive.state, o);
         sortActive.state = res.state;
+        const tally = streamTouch(sortActive.misses, o.round === true);
+        sortActive.misses = tally.misses;
+        if (tally.outcome) recordRound({ skillId: SKILL_SORT, outcome: tally.outcome });
         if (o.round) {
           o.state = 'caught';
           sfx.pop();
