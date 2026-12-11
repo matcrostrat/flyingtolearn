@@ -18,3 +18,8 @@
 
 - The `getStore()` storage-event listener (the `ownKey` match and the `globalThis.addEventListener` guard) has no test. `test/stickers.test.js` only checks that `createStore` reloads when `load()` is called by hand. A test needs a fake global event target (`js/platform/storage.js:149-155`).
 - The Sticker Book grid has no room or scroll for more than 30 Stickers. In landscape, 6 rows at 13vh, plus gaps and the Back button, go past 100vh on short screens, and `.overlay` has no overflow handling. Revisit when content grows past 30 (the content test allows 35) (`css/style.css` `#book-grid`).
+
+## Deferred from: code review of 1-4-every-round-is-recorded.md (2026-12-08)
+
+- Skill Records grow with no cap or roll-up (~22k/year). Every `store.update` clones the whole save, normalizes it and writes it, and for Round Things that happens inside the animation frame of the catch. Once `setItem` hits the quota, every later write fails silently (Stickers included). Accepted in story 1.4 Dev Notes "Performance". Revisit if the Preview shows a hitch on catches: defer the write (`setTimeout`), batch per Mission, roll up old Records, or move to IndexedDB (`js/main.js:36-43`).
+- Two-tab race remains: the 1.3 `storage`-event reload doesn't cover the window where both tabs write before either sees the other's event, so the later write drops the earlier tab's Record or Sticker. Writes are now about 6× per Mission. A fix would be re-read + append-merge of `skills` just before writing (`js/platform/storage.js:105-134`).

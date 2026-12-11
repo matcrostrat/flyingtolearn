@@ -4,7 +4,7 @@
  * @typedef {Object} SaveData
  * @property {number} v
  * @property {Record<string, number>} stickers
- * @property {Array<unknown>} skills
+ * @property {Array<import('./round.js').SkillRecord|unknown>} skills
  * @property {{timerMin: number}} settings
  * @property {string|null} copilotName
  * @property {{landed: boolean, at: string|null}} lock
