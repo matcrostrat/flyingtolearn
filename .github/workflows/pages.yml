@@ -25,7 +25,7 @@ jobs:
       next_sha: ${{ steps.shas.outputs.next }}
       has_next: ${{ steps.next.outputs.exists }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: main
           path: main
@@ -41,7 +41,7 @@ jobs:
             *) echo "::error::git ls-remote failed (exit $rc); refusing to guess whether next exists"; exit 1 ;;
           esac
       - if: steps.next.outputs.exists == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: next
           path: next
@@ -72,12 +72,12 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.test.outputs.main_sha }}
           path: main
       - if: needs.test.outputs.has_next == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.test.outputs.next_sha }}
           path: next
