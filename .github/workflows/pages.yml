@@ -100,10 +100,28 @@ jobs:
           mkdir -p site site/next
           rsync -a "${EXCLUDES[@]}" main/ site/
           rsync -a "${EXCLUDES[@]}" "$NEXT_SRC"/ site/next/
+          # A tree without sw.js may only deploy if no device can be stranded on a cached build:
+          # its page must not register a SW, and the sw.js being served there now must be absent
+          # or the kill switch (scripts/sw-kill-switch.js). Anything else fails the run.
+          SITE_URL="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+          guard_missing_sw() {
+            local tree=$1 path=$2 code
+            if [ -f "$tree/js/platform/sw-register.js" ]; then
+              echo "::error::$tree registers a service worker but has no sw.js"; exit 1
+            fi
+            code=$(curl -sS -L -o deployed-sw.js -w '%{http_code}' "${SITE_URL}${path}sw.js") || code=000
+            case "$code" in
+              404) ;;
+              200) grep -q 'FTL_KILL_SWITCH' deployed-sw.js || {
+                     echo "::error::${SITE_URL}${path}sw.js is live; deploy scripts/sw-kill-switch.js as sw.js before removing it"; exit 1; } ;;
+              *) echo "::error::could not fetch ${SITE_URL}${path}sw.js (HTTP $code); refusing to guess"; exit 1 ;;
+            esac
+            rm -f deployed-sw.js
+          }
           # __BUILD__ stamping: each tree gets its own branch's short sha.
-          # No-op only when sw.js is absent (main has none until r1 is promoted); any other failure fails the run.
+          # A tree without sw.js is only stamped after guard_missing_sw passes; any other failure fails the run.
           stamp() {
-            [ -f "$1/sw.js" ] || return 0
+            if [ ! -f "$1/sw.js" ]; then guard_missing_sw "$1" "$3"; return 0; fi
             local sha
             sha=$(git -C "$2" rev-parse --short HEAD)
             [ -n "$sha" ] || { echo "::error::empty build sha for $2"; exit 1; }
@@ -111,8 +129,8 @@ jobs:
             grep -q "const BUILD = '$sha';" "$1/sw.js" || { echo "::error::$1/sw.js was not stamped with $sha"; exit 1; }
             if grep -q "__BUILD__" "$1/sw.js"; then echo "::error::__BUILD__ still present in $1/sw.js"; exit 1; fi
           }
-          stamp site main
-          stamp site/next "$NEXT_SRC"
+          stamp site main ''
+          stamp site/next "$NEXT_SRC" 'next/'
           find site -maxdepth 2 | sort
       - uses: actions/upload-pages-artifact@v5
         with:

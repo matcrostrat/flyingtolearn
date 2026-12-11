@@ -57,3 +57,9 @@ test('precache skips what the deploy never publishes (dotfiles, *.md)', () => {
   for (const n of ['main.js', 'x.mp3', 'manifest.json', 'style.css']) assert.equal(isPublished(n), true, n);
   for (const p of JSON.parse(read('precache.json'))) assert.ok(isPublished(p.split('/').pop()), p);
 });
+
+test('a tree whose page registers a service worker ships sw.js (CI enforces the same on deploy)', () => {
+  if (existsSync(new URL('../js/platform/sw-register.js', import.meta.url))) {
+    assert.ok(existsSync(new URL('../sw.js', import.meta.url)), 'sw.js missing: use scripts/sw-kill-switch.js instead of deleting it');
+  }
+});
