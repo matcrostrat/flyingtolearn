@@ -9,6 +9,7 @@ import { getStore, requestPersist } from './platform/storage.js';
 import { STICKERS, STICKER_IDS } from './content/stickers.js';
 import { award, bookSlots } from './logic/stickers.js';
 import { renderStickerBook } from './ui/sticker-book.js';
+import { registerServiceWorker } from './platform/sw-register.js';
 import { outcomeFromMisses, streamTouch, skillRecord } from './logic/round.js';
 import {
   ROUNDS_PER_MISSION,
@@ -1028,3 +1029,6 @@ window.addEventListener('keydown', (e) => {
     showPicker();
   }
 });
+
+// Offline + updates: a waiting update is applied only on the start screen, before Play.
+registerServiceWorker({ canApplyUpdate: () => !started && $('sticker-book').hidden });

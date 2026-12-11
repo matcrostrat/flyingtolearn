@@ -7,6 +7,8 @@
     "test": "node --test test/*.test.js",
     "start": "python3 -m http.server 4173 --bind 127.0.0.1",
     "voice": "node scripts/gen-voice.mjs",
-    "voice:audition": "node scripts/gen-voice.mjs --audition"
+    "voice:audition": "node scripts/gen-voice.mjs --audition",
+    "icons": "node scripts/gen-icons.mjs",
+    "precache": "node scripts/gen-precache.mjs"
   }
 }
