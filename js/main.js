@@ -928,8 +928,11 @@ function primeAudio() {
 }
 
 let bookReadyAt = 0;
+let bookFrom = 'start'; // the screen the Sticker Book returns to
 function openBook() {
-  if (started) return;
+  // Opens from the start screen (before Play) or from the Mission Picker, never mid-Mission.
+  if (started && $('picker').hidden) return;
+  bookFrom = started ? 'picker' : 'start';
   primeAudio();
   const slots = bookSlots(owned(), STICKERS);
   renderStickerBook($('book-grid'), slots);
@@ -942,7 +945,8 @@ function closeBook() {
   stopVoice(); // doesn't fire the bubble's hide handler, so hide it here
   clearTimeout(bubbleTimer);
   $('bubble').classList.add('hidden');
-  show('start');
+  if (bookFrom === 'picker') showPicker();
+  else show('start');
 }
 
 async function begin() {
@@ -965,6 +969,10 @@ $('start').addEventListener('click', (e) => {
   if (!e.target.closest('button')) begin();
 });
 $('book-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  openBook();
+});
+$('picker-book-btn').addEventListener('click', (e) => {
   e.stopPropagation();
   openBook();
 });
@@ -1022,7 +1030,11 @@ window.addEventListener('keydown', (e) => {
     else if (k === 'ArrowRight' || k === 'd') selectCard(selected + 1);
     else if (k === '1') startMission('count');
     else if (k === '2') startMission('sort');
-    else if (k === 'Enter' || k === ' ') startMission(cards[selected].dataset.mission);
+    else if ((k === 'b' || k === 'B') && !isShortcut(e)) openBook();
+    else if (k === 'Enter' || k === ' ') {
+      if (e.target === $('picker-book-btn')) openBook();
+      else startMission(cards[selected].dataset.mission);
+    }
   } else if (!$('sticker').hidden) {
     leaveSticker(); // any key
   } else if (k === 'Escape' && !$('hud').hidden) {

@@ -132,6 +132,17 @@ body {
   max-width: 90vw;
 }
 
+.picker-bottom {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  max-width: 90vw;
+}
+
+.picker-bottom .book-btn {
+  flex: none;
+}
+
 #shelf span {
   background: white;
   border-radius: 50%;
