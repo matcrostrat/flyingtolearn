@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { shippedFiles } from '../scripts/gen-precache.mjs';
+import { shippedFiles, isPublished } from '../scripts/gen-precache.mjs';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
@@ -50,4 +50,10 @@ test('manifest.webmanifest is installable and its icons exist', () => {
   assert.equal(m.start_url, './');
   assert.ok(m.icons.length >= 2);
   for (const i of m.icons) assert.ok(existsSync(new URL('../' + i.src, import.meta.url)), i.src);
+});
+
+test('precache skips what the deploy never publishes (dotfiles, *.md)', () => {
+  for (const n of ['.DS_Store', '.env.local', 'README.md', 'notes.md']) assert.equal(isPublished(n), false, n);
+  for (const n of ['main.js', 'x.mp3', 'manifest.json', 'style.css']) assert.equal(isPublished(n), true, n);
+  for (const p of JSON.parse(read('precache.json'))) assert.ok(isPublished(p.split('/').pop()), p);
 });

@@ -7,13 +7,15 @@ const SRC = readFileSync(new URL('../sw.js', import.meta.url), 'utf8').replace(/
 const ORIGIN = 'https://example.github.io';
 
 // Boots sw.js in a vm with fakes. `net` maps absolute URL -> body (or a status number); a missing URL is a network error.
-function boot(scopePath, { net = {}, caches: seed = {} } = {}) {
+function boot(scopePath, { net = {}, caches: seed = {}, brokenCaches = false } = {}) {
   const handlers = {};
   const store = new Map(Object.entries(seed).map(([n, m]) => [n, new Map(Object.entries(m))]));
   const fetched = [];
   let skipped = 0;
   const fakeCaches = {
+    async has(name) { return store.has(name); },
     async open(name) {
+      if (brokenCaches) throw new Error('storage gone');
       if (!store.has(name)) store.set(name, new Map());
       const m = store.get(name);
       return { put: async (u, r) => void m.set(typeof u === 'string' ? u : u.url, r), match: async (u) => m.get(typeof u === 'string' ? u : u.url)?.clone() };
@@ -28,7 +30,13 @@ function boot(scopePath, { net = {}, caches: seed = {} } = {}) {
     const clean = u.replace(/\?__sw=.*$/, '');
     if (!(clean in net)) throw new TypeError('offline');
     const v = net[clean];
-    return typeof v === 'number' ? new Response('x', { status: v }) : new Response(v);
+    if (typeof v === 'number') return new Response('x', { status: v });
+    if (v && typeof v === 'object') {
+      const res = new Response(v.body);
+      Object.defineProperty(res, 'redirected', { value: !!v.redirected });
+      return res;
+    }
+    return new Response(v);
   };
   const self = {
     location: new URL(ORIGIN + scopePath + 'sw.js'),
@@ -144,4 +152,44 @@ test('a miss goes to the network', async () => {
   await sw.install();
   const res = await sw.fetchEvent(ORIGIN + LIVE + 'extra.txt');
   assert.equal(await res.text(), 'hi');
+});
+
+test('install rebuilds a redirected response so it is not served as redirected', async () => {
+  const net = files(LIVE);
+  net[ORIGIN + LIVE + 'index.html'] = { body: '<html>moved</html>', redirected: true };
+  const sw = boot(LIVE, { net });
+  await sw.install();
+  const stored = sw.store.get('ftl-live-r1-abc1234').get(ORIGIN + LIVE + 'index.html'); // the stored object, not a clone
+  assert.equal(stored.redirected, false);
+  assert.equal(await stored.text(), '<html>moved</html>');
+});
+
+test('a failed install removes the half-filled cache it created', async () => {
+  const net = files(LIVE);
+  net[ORIGIN + LIVE + 'audio/x.mp3'] = 404;
+  const sw = boot(LIVE, { net });
+  await assert.rejects(sw.install());
+  assert.equal(sw.store.has('ftl-live-r1-abc1234'), false);
+});
+
+test('a failed install never deletes a cache that already existed', async () => {
+  const net = files(LIVE);
+  net[ORIGIN + LIVE + 'audio/x.mp3'] = 404;
+  const sw = boot(LIVE, { net, caches: { 'ftl-live-r1-abc1234': { [ORIGIN + LIVE + 'index.html']: new Response('kept') } } });
+  await assert.rejects(sw.install());
+  assert.equal(sw.store.has('ftl-live-r1-abc1234'), true);
+});
+
+test('live ignores /next without a trailing slash', () => {
+  const live = boot(LIVE);
+  assert.equal(live.fetchEvent(ORIGIN + '/flyingtolearn/next', { mode: 'navigate' }), undefined);
+  const p = live.fetchEvent(ORIGIN + '/flyingtolearn/nextish.js');
+  assert.notEqual(p, undefined, 'only the exact /next path is excluded');
+  p.catch(() => {});
+});
+
+test('a broken cache storage falls through to the network', async () => {
+  const sw = boot(LIVE, { net: files(LIVE), brokenCaches: true });
+  const res = await sw.fetchEvent(ORIGIN + LIVE + 'index.html');
+  assert.equal(await res.text(), '<html>home</html>');
 });

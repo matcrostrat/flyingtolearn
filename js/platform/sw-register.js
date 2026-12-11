@@ -22,13 +22,33 @@ export function registerServiceWorker({ canApplyUpdate }) {
     const hadController = !!sw.controller; // first-ever install has none: never reload then
     let reloading = false;
 
+    const stillOnStart = () => {
+      try {
+        return !!canApplyUpdate();
+      } catch (e) {
+        console.error('[ftl]', 'sw canApplyUpdate failed', e);
+        return false;
+      }
+    };
+
     const tryApply = (reg) => {
       try {
         if (reloading) return;
-        if (!shouldApplyUpdate({ hasWaiting: !!reg.waiting, hadController, canApply: !!canApplyUpdate() })) return;
+        const waiting = reg.waiting;
+        if (!shouldApplyUpdate({ hasWaiting: !!waiting, hadController, canApply: stillOnStart() })) return;
         reloading = true;
-        sw.addEventListener('controllerchange', () => location.reload(), { once: true });
-        reg.waiting.postMessage('SKIP_WAITING');
+        // Play may be tapped while the new worker activates: never reload a game that has started.
+        const onControllerChange = () => {
+          if (stillOnStart()) location.reload();
+        };
+        sw.addEventListener('controllerchange', onControllerChange, { once: true });
+        // If this worker is replaced before it takes over, allow a later update to be applied.
+        waiting.addEventListener('statechange', () => {
+          if (waiting.state !== 'redundant') return;
+          sw.removeEventListener('controllerchange', onControllerChange);
+          reloading = false;
+        });
+        waiting.postMessage('SKIP_WAITING');
       } catch (e) {
         console.error('[ftl]', 'sw apply failed', e);
       }
@@ -37,14 +57,15 @@ export function registerServiceWorker({ canApplyUpdate }) {
     const start = () => {
       sw.register('sw.js', { scope: './', updateViaCache: 'none' })
         .then((reg) => {
-          tryApply(reg);
-          reg.addEventListener('updatefound', () => {
-            const w = reg.installing;
+          const watch = (w) => {
             if (!w) return;
             w.addEventListener('statechange', () => {
               if (w.state === 'installed') tryApply(reg);
             });
-          });
+          };
+          tryApply(reg);
+          watch(reg.installing); // an update may already be installing before updatefound is observed
+          reg.addEventListener('updatefound', () => watch(reg.installing));
         })
         .catch((e) => console.error('[ftl]', 'sw register failed', e));
     };

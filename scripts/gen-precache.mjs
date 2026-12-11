@@ -8,10 +8,15 @@ const ROOT = new URL('../', import.meta.url);
 const DIRS = ['js', 'css', 'audio', 'img'];
 const FILES = ['index.html', 'manifest.webmanifest'];
 
+/** Mirrors the deploy's rsync excludes: dotfiles (.DS_Store, .env*) and *.md are never published. */
+export function isPublished(name) {
+  return !name.startsWith('.') && !name.endsWith('.md');
+}
+
 function walk(rel) {
   const out = [];
   for (const e of readdirSync(new URL(rel + '/', ROOT), { withFileTypes: true })) {
-    if (e.name.startsWith('.')) continue; // .DS_Store etc.
+    if (!isPublished(e.name)) continue;
     const p = rel + '/' + e.name;
     if (e.isDirectory()) out.push(...walk(p));
     else out.push(p);

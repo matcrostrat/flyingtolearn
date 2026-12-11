@@ -4,7 +4,7 @@ baseline_commit: 89248eafe5a6aadea83c25c260084441842b0ca1
 
 # Story 1.5: Installs to the home screen, plays offline, updates only at start
 
-Status: review
+Status: in-progress
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -59,7 +59,8 @@ so that saved data is protected and an update never interrupts the Pilot mid-fli
   - [x] Touch nothing else in `main.js`.
 - [x] **Task 7: Deploy workflow hardening** (AC: 3)
   - [x] `.github/workflows/pages.yml` `stamp()` already replaces `__BUILD__` per tree and is a no-op without `sw.js` (still needed: `main` has no `sw.js` until r1 is promoted in Story 1.6). Add a check after the `sed`: if `sw.js` exists, fail the run (`::error::`) unless it now contains `const BUILD = '<sha>'` and no `__BUILD__` remains. Update the comment that says "until Story 1.5".
-  - [x] No other CI change. `sw.js`, `precache.json`, `manifest.webmanifest` and `img/` aren't excluded by the rsync filters, so they publish already; verify with the workflow's `find site -maxdepth 2` output on the first `next` run.
+  - [x] No other CI change. `sw.js`, `precache.json`, `manifest.webmanifest` and `img/` aren't excluded by the rsync filters, so they publish already.
+  - [ ] Verify with the workflow's `find site -maxdepth 2` output on the first `next` run (no CI run yet; branch not pushed).
 - [x] **Task 8: Tests** (AC: 2, 4, 5, 6, 8)
   - [x] `test/release.test.js`:
     - shipped set (walk `js/ css/ audio/ img/` + `index.html` + `manifest.webmanifest`, skip dotfiles) equals the `precache.json` set, reporting missing and extra paths separately; `precache.json` has no duplicates, no leading `/`, and is sorted.
@@ -77,6 +78,27 @@ so that saved data is protected and an update never interrupts the Pilot mid-fli
   - [ ] Local (`npm start`, `http://127.0.0.1:4173`): DevTools → Application shows no service worker; Console shows **no CSP violations** through: start screen, Sticker Book, Play, both Missions, Sticker reveal.
   - [ ] Preview (`/flyingtolearn/next/` after merge to `next`), laptop: SW registered with scope `/flyingtolearn/next/`, cache `ftl-next-r1-<sha>` holds every precache entry; DevTools "Offline" + reload → game starts and voice clips play; no CSP violations. Push a trivial commit to `next`: with the old tab on the start screen, reload → updates once and lands on the start screen; with a Mission in progress, the new version does **not** take over until the next load.
   - [ ] iPad (Matt, part of Story 1.6 playtest): Add to Home Screen from the Preview → opens full-screen with the jet icon; airplane mode → still plays with voice.
+
+### Review Findings
+
+_Code review 2026-12-10 of `next..feat/1-5-pwa-offline` (37107bf, afc39be). Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor._
+
+- [x] [Review][Defer] skipWaiting from one tab takes over every open tab of the channel; activate deletes the old cache under a mid-Session tab [sw.js:50] — deferred: impact is minimal (JS loaded, voice decoded at start) and the iPad home-screen app is a single client
+- [x] [Review][Patch] Play tapped between `SKIP_WAITING` and `controllerchange` reloads a just-started Session; re-check `canApplyUpdate()` in the `controllerchange` listener and skip the reload once play has started [js/platform/sw-register.js:30]
+- [x] [Review][Patch] `reloading` latches true if the waiting worker turns redundant before `controllerchange`, so later updates are ignored for the page's lifetime; reset on the worker's `statechange` → `redundant` [js/platform/sw-register.js:29]
+- [x] [Review][Patch] An update already installing when `register()` resolves (`reg.installing` set, `updatefound` already fired) is never watched; watch `reg.installing` before adding the `updatefound` listener [js/platform/sw-register.js:39]
+- [x] [Review][Patch] `respond()` rejects when `caches.open`/`match` fails (evicted/corrupt storage), so every in-scope request fails even online; wrap the cache lookup in try/catch and fall through to `fetch(req)` [sw.js:68]
+- [x] [Review][Patch] Live SW treats `/flyingtolearn/next` (no trailing slash) as live: offline it serves the Live `index.html` for a Preview URL; also ignore `pathname === SCOPE_PATH + 'next'` [sw.js:59]
+- [x] [Review][Patch] A failed install leaves a partially filled `ftl-<ch>-<rel>-<build>` cache that pins storage; `caches.delete(CACHE)` before rethrowing in `precache()` [sw.js:28]
+- [x] [Review][Patch] `walk()` lists `*.md` (and `.env*`) files under shipped dirs that the rsync filters exclude from the site, so install would 404 and never complete; skip them in `walk()` and test it [scripts/gen-precache.mjs:13]
+- [x] [Review][Patch] The redirected-response rebuild in `precache()` is never run by tests (fake fetch never sets `redirected`); add a test [test/sw.test.js]
+- [x] [Review][Patch] Dev Agent Record accuracy: Task 7's "verify with `find site -maxdepth 2` on the first `next` run" is ticked but no CI run exists yet, and Completion Notes say the changes are uncommitted although 37107bf/afc39be are committed [this file]
+- [x] [Review][Defer] No kill switch: if `sw.js` is later removed or reverted, installed clients stay on the last cached build forever (`stamp()` silently no-ops) [.github/workflows/pages.yml:106] — deferred, needs a release-process decision before r1 promotion (Story 1.6)
+- [x] [Review][Defer] An active SW whose cache was evicted never refills it, so offline silently stops until a new build ships [sw.js:64] — deferred, home-screen storage is rarely evicted; revisit after iPad playtest
+- [x] [Review][Defer] `precache()` downloads ~77 files one at a time, which lengthens the first-install window on slow iPad networks [sw.js:30] — deferred, measure on the Preview first
+- [x] [Review][Defer] `registerServiceWorker` orchestration (load deferral, updatefound/statechange, reload guard) has no automated test; only the pure helpers do [js/platform/sw-register.js] — deferred, spec asked only for helper tests; manual Task 10 covers it
+- [x] [Review][Defer] The drift test shares the walk/dir list with the generator, so a file type or dir outside `DIRS`/`FILES` is missed by both [test/release.test.js:4] — deferred, the spec explicitly allows sharing
+- [x] [Review][Defer] The `*.github.io` origin is shared with the owner's other repos: the CSP `'self'` covers them, and `SKIP_WAITING` is accepted from any same-origin client [sw.js:50] — deferred, inherent to GitHub Pages hosting
 
 ## Dev Notes
 
@@ -185,7 +207,7 @@ Claude Sonnet 5.5
 - Placeholder jet icons generated by `scripts/gen-icons.mjs` (dependency-free PNG encoder), opaque sky background. **Flag for Matt to look at**; Epic 3 may replace them.
 - `pages.yml` `stamp()` now fails the run if `sw.js` isn't stamped with the sha or `__BUILD__` remains; the stamp check was exercised locally with sed/grep only, not in CI.
 - CHANGELOG (r1 bullet + watch-for note), README (install, releasing, files list) updated; deferred-work 1.1 item marked resolved.
-- Task 0 done at Matt's request: 1.4 committed (`72eaa60`) and merged into local `next` (`646e777`, not pushed); work is on `feat/1-5-pwa-offline` from there. 1.5 changes are uncommitted.
+- Task 0 done at Matt's request: 1.4 committed (`72eaa60`) and merged into local `next` (`646e777`, not pushed); work is on `feat/1-5-pwa-offline` from there. 1.5 changes are committed on the branch as `37107bf` (CI stamp check) and `afc39be` (story), not yet merged or pushed.
 - **NOT done:** Task 10 (manual browser/iPad checks: no browser or CSP console check was run, nothing verified offline or on a device).
 
 ### File List

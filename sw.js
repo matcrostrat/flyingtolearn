@@ -25,16 +25,23 @@ async function precache() {
   const listRes = await fetch(new URL('precache.json', self.location).href + '?__sw=' + BUILD, { cache: 'reload' });
   if (!listRes.ok) throw new Error('precache.json ' + listRes.status);
   const list = await listRes.json();
+  const existed = await caches.has(CACHE);
   const cache = await caches.open(CACHE);
-  for (const path of list) {
-    const url = new URL(path, self.location).href;
-    const res = await fetch(url + '?__sw=' + BUILD, { cache: 'reload' });
-    if (!res.ok) throw new Error(path + ' ' + res.status); // a broken release never installs
-    // Safari refuses to serve redirected responses for navigations.
-    const clean = res.redirected
-      ? new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers })
-      : res;
-    await cache.put(url, clean);
+  try {
+    for (const path of list) {
+      const url = new URL(path, self.location).href;
+      const res = await fetch(url + '?__sw=' + BUILD, { cache: 'reload' });
+      if (!res.ok) throw new Error(path + ' ' + res.status); // a broken release never installs
+      // Safari refuses to serve redirected responses for navigations.
+      const clean = res.redirected
+        ? new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers })
+        : res;
+      await cache.put(url, clean);
+    }
+  } catch (e) {
+    // Don't leave a half-filled cache pinning storage (but never touch one that was already there).
+    if (!existed) await caches.delete(CACHE).catch(() => {});
+    throw e;
   }
 }
 
@@ -57,7 +64,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (!url.pathname.startsWith(SCOPE_PATH)) return;
   // The live SW's scope also covers /next/: leave the Preview to its own SW.
-  if (CHANNEL === 'live' && url.pathname.startsWith(SCOPE_PATH + 'next/')) return;
+  if (CHANNEL === 'live' && (url.pathname === SCOPE_PATH + 'next' || url.pathname.startsWith(SCOPE_PATH + 'next/'))) return;
   event.respondWith(respond(req, url));
 });
 
@@ -65,16 +72,25 @@ async function respond(req, url) {
   const nav = req.mode === 'navigate';
   const path = nav && url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname;
   const key = url.origin + path; // query stripped by hand (ignoreSearch is flaky on old Safari)
-  const cache = await caches.open(CACHE); // own cache only, never the global caches.match
-  const hit = await cache.match(key);
+  const hit = await fromCache(key);
   if (hit) return hit;
   try {
     return await fetch(req);
   } catch (e) {
     if (nav) {
-      const home = await cache.match(new URL('index.html', self.registration.scope).href);
+      const home = await fromCache(new URL('index.html', self.registration.scope).href);
       if (home) return home;
     }
     throw e;
+  }
+}
+
+// Own cache only, never the global caches.match. A storage failure falls through to the network.
+async function fromCache(key) {
+  try {
+    const cache = await caches.open(CACHE);
+    return await cache.match(key);
+  } catch (e) {
+    return undefined;
   }
 }
