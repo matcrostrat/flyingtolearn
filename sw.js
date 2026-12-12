@@ -7,7 +7,7 @@
 //  - Caches are named ftl-<channel>-<RELEASE>-<BUILD>; activate deletes only this channel's old caches.
 //  - Every shipped file is precached (precache.json); nothing else is cached at runtime.
 // RELEASE is checked against CHANGELOG.md by test/release.test.js; CI replaces __BUILD__ with the short sha.
-const RELEASE = 'r1';
+const RELEASE = 'r2';
 const BUILD = '__BUILD__';
 
 // Same rule as js/platform/channel.js (a classic worker can't import it).

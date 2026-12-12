@@ -36,12 +36,32 @@
       <button id="start-btn" class="big-btn" aria-label="Start flying">▶</button>
       <button id="book-btn" class="round-btn book-btn" aria-label="Sticker book">📒</button>
       <div class="hint">tap ▶ or press Enter</div>
+      <button id="grownup-btn" class="grownup-btn" aria-label="Grown-up area">⚙️</button>
     </div>
 
     <!-- Sticker Book -->
     <div id="sticker-book" class="overlay" hidden>
       <div id="book-grid" aria-label="Sticker book"></div>
       <button id="book-back" class="round-btn" aria-label="Back">◀</button>
+    </div>
+
+    <!-- Grown-up Gate -->
+    <div id="gate" class="overlay" hidden>
+      <div class="gate-card">
+        <button id="gate-close" class="grownup-close" aria-label="Close">✕</button>
+        <div id="gate-text" class="gate-text"></div>
+        <div id="gate-choices" class="gate-choices"></div>
+      </div>
+    </div>
+
+    <!-- Grown-up Area -->
+    <div id="grownup" class="overlay" hidden>
+      <div class="grownup-card">
+        <button id="grownup-close" class="grownup-close" aria-label="Close">✕</button>
+        <h1>Grown-up Area</h1>
+        <section id="grownup-settings"><h2>Settings</h2><p>Session Timer: coming next</p></section>
+        <section id="grownup-footer" aria-label="Diagnostics"></section>
+      </div>
     </div>
 
     <!-- Mission picker -->

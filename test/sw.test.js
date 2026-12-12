@@ -72,16 +72,16 @@ const files = (scope) => ({
 test('cache name follows channel, release and build', async () => {
   const live = boot(LIVE, { net: files(LIVE) });
   await live.install();
-  assert.deepEqual([...live.store.keys()], ['ftl-live-r1-abc1234']);
+  assert.deepEqual([...live.store.keys()], ['ftl-live-r2-abc1234']);
   const next = boot(NEXT, { net: files(NEXT) });
   await next.install();
-  assert.deepEqual([...next.store.keys()], ['ftl-next-r1-abc1234']);
+  assert.deepEqual([...next.store.keys()], ['ftl-next-r2-abc1234']);
 });
 
 test('install caches every entry under its clean URL and never skips waiting', async () => {
   const sw = boot(LIVE, { net: files(LIVE) });
   await sw.install();
-  const keys = [...sw.store.get('ftl-live-r1-abc1234').keys()].sort();
+  const keys = [...sw.store.get('ftl-live-r2-abc1234').keys()].sort();
   assert.deepEqual(keys, ['index.html', 'audio/x.mp3', 'audio/manifest.json'].map((p) => ORIGIN + LIVE + p).sort());
   assert.equal(sw.skipped, 0);
   assert.ok(sw.fetched.every((u) => u.includes('__sw=abc1234')), 'install fetches are cache-busted');
@@ -95,10 +95,10 @@ test('install rejects when any file is not ok', async () => {
 
 test('activate deletes only this channel\'s old caches', async () => {
   const sw = boot(LIVE, {
-    caches: { 'ftl-live-r1-old': {}, 'ftl-live-r1-abc1234': {}, 'ftl-next-r1-old': {}, 'other-cache': {} },
+    caches: { 'ftl-live-r1-old': {}, 'ftl-live-r2-abc1234': {}, 'ftl-next-r1-old': {}, 'other-cache': {} },
   });
   await sw.activate();
-  assert.deepEqual([...sw.store.keys()].sort(), ['ftl-live-r1-abc1234', 'ftl-next-r1-old', 'other-cache']);
+  assert.deepEqual([...sw.store.keys()].sort(), ['ftl-live-r2-abc1234', 'ftl-next-r1-old', 'other-cache']);
 });
 
 test('SKIP_WAITING message is the only thing that skips waiting', () => {
@@ -134,7 +134,7 @@ test('serves from its own cache, ignoring the query string', async () => {
 });
 
 test('does not read the other channel\'s cache', async () => {
-  const sw = boot(NEXT, { net: {}, caches: { 'ftl-live-r1-abc1234': { [ORIGIN + NEXT + 'index.html']: new Response('live') } } });
+  const sw = boot(NEXT, { net: {}, caches: { 'ftl-live-r2-abc1234': { [ORIGIN + NEXT + 'index.html']: new Response('live') } } });
   await assert.rejects(sw.fetchEvent(ORIGIN + NEXT + 'index.html')); // own cache empty + offline
 });
 
@@ -159,7 +159,7 @@ test('install rebuilds a redirected response so it is not served as redirected',
   net[ORIGIN + LIVE + 'index.html'] = { body: '<html>moved</html>', redirected: true };
   const sw = boot(LIVE, { net });
   await sw.install();
-  const stored = sw.store.get('ftl-live-r1-abc1234').get(ORIGIN + LIVE + 'index.html'); // the stored object, not a clone
+  const stored = sw.store.get('ftl-live-r2-abc1234').get(ORIGIN + LIVE + 'index.html'); // the stored object, not a clone
   assert.equal(stored.redirected, false);
   assert.equal(await stored.text(), '<html>moved</html>');
 });
@@ -169,15 +169,15 @@ test('a failed install removes the half-filled cache it created', async () => {
   net[ORIGIN + LIVE + 'audio/x.mp3'] = 404;
   const sw = boot(LIVE, { net });
   await assert.rejects(sw.install());
-  assert.equal(sw.store.has('ftl-live-r1-abc1234'), false);
+  assert.equal(sw.store.has('ftl-live-r2-abc1234'), false);
 });
 
 test('a failed install never deletes a cache that already existed', async () => {
   const net = files(LIVE);
   net[ORIGIN + LIVE + 'audio/x.mp3'] = 404;
-  const sw = boot(LIVE, { net, caches: { 'ftl-live-r1-abc1234': { [ORIGIN + LIVE + 'index.html']: new Response('kept') } } });
+  const sw = boot(LIVE, { net, caches: { 'ftl-live-r2-abc1234': { [ORIGIN + LIVE + 'index.html']: new Response('kept') } } });
   await assert.rejects(sw.install());
-  assert.equal(sw.store.has('ftl-live-r1-abc1234'), true);
+  assert.equal(sw.store.has('ftl-live-r2-abc1234'), true);
 });
 
 test('live ignores /next without a trailing slash', () => {

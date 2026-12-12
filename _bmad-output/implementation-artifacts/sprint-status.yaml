@@ -35,7 +35,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: "2026-11-25 17:19"
-last_updated: "2026-12-10"
+last_updated: "2026-12-11"
 project: "Flying to Learn"
 project_key: NOKEY
 tracking_system: file-system
@@ -51,8 +51,8 @@ development_status:
   1-6-release-r1-to-the-live-game: done
   epic-1-retrospective: optional
 
-  epic-2: backlog
-  2-1-grown-up-gate-and-grown-up-area: backlog
+  epic-2: in-progress
+  2-1-grown-up-gate-and-grown-up-area: review
   2-2-session-timer-setting: backlog
   2-3-the-jet-lands-and-play-stays-locked: backlog
   2-4-release-r2-to-the-live-game: backlog

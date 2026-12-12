@@ -44,6 +44,7 @@ export function createStore(opts = {}) {
   let readOnly = false;
   let reason = null;
   let snapshot = null;
+  let writeFailed = false; // the last write attempt failed: memory and disk may have drifted
   let pendingRepairRaw = null; // raw save that the next write would lossily repair; backed up first
 
   const goReadOnly = (why) => {
@@ -56,6 +57,7 @@ export function createStore(opts = {}) {
     readOnly = false;
     reason = null;
     snapshot = null;
+    writeFailed = false;
     pendingRepairRaw = null;
     try {
       let raw = storage.getItem(key);
@@ -123,13 +125,16 @@ export function createStore(opts = {}) {
         pendingRepairRaw = null;
       } catch (e) {
         onError('repair backup failed, write skipped', e);
+        writeFailed = true;
         return;
       }
     }
     try {
       storage.setItem(key, JSON.stringify(data));
+      writeFailed = false;
     } catch (e) {
       onError('save write failed', e);
+      writeFailed = true;
     }
   }
 
@@ -145,7 +150,7 @@ export function createStore(opts = {}) {
   }
 
   const isReadOnly = () => readOnly;
-  const status = () => ({ readOnly, reason, channel });
+  const status = () => ({ readOnly, reason, channel, writeFailed });
 
   return { load, reload, get, update, isReadOnly, status };
 }

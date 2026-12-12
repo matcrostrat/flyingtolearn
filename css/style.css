@@ -364,3 +364,112 @@ body {
     font-size: min(9vw, 6vh);
   }
 }
+
+/* ---------- Grown-up Gate and Area (adult-facing, discreet) ---------- */
+.grownup-btn {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  font-size: 22px;
+  opacity: 0.35;
+  cursor: pointer;
+}
+
+.gate-card,
+.grownup-card {
+  position: relative;
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 22px;
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  padding: 24px 28px;
+  max-width: min(92vw, 560px);
+  max-height: 90vh;
+  overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.grownup-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.gate-text {
+  font-weight: 800;
+  text-align: center;
+  margin: 12px 36px 20px;
+}
+
+.gate-choices {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.gate-choice {
+  min-width: 96px;
+  min-height: 72px;
+  border: 3px solid rgba(31, 59, 87, 0.2);
+  border-radius: 18px;
+  background: white;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 32px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.grownup-card h1 {
+  font-size: 28px;
+  margin: 0 40px 12px 0;
+}
+
+.grownup-card h2 {
+  font-size: 22px;
+  margin: 12px 0 4px;
+}
+
+.grownup-card p {
+  margin: 4px 0;
+}
+
+.grownup-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 16px 0 0;
+  font-size: 18px;
+}
+
+.grownup-card dt {
+  font-weight: 800;
+}
+
+.grownup-card dd {
+  margin: 0;
+}
+
+.grownup-note {
+  background: #fff3cd;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 18px;
+}

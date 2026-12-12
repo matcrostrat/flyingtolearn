@@ -66,14 +66,18 @@
   "js/content/stickers.js",
   "js/input.js",
   "js/lines.js",
+  "js/logic/gate.js",
   "js/logic/round.js",
   "js/logic/save.js",
   "js/logic/stickers.js",
   "js/main.js",
   "js/missions.js",
   "js/platform/channel.js",
+  "js/platform/diagnostics.js",
   "js/platform/storage.js",
   "js/platform/sw-register.js",
+  "js/ui/gate.js",
+  "js/ui/grownup.js",
   "js/ui/sticker-book.js",
   "manifest.webmanifest"
 ]
