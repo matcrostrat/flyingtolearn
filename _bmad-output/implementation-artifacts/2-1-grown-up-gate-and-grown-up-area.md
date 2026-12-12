@@ -1,6 +1,6 @@
 # Story 2.1: Grown-up Gate and Grown-up Area
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -80,9 +80,9 @@ so that settings and progress are mine to manage without him changing them.
   - [x] Start the r2 entry: `sw.js` `const RELEASE = 'r2';` and a new top entry in `CHANGELOG.md`: `## r2: Time to land (in progress)` with a "What changed" bullet for the Gate + Grown-up Area and "What to watch for: can the Grown-up find the ⚙️ entry (top-right of the start screen)? Is the footer's release/storage/install info right on the iPad?" (`release.test.js` requires RELEASE == top heading; r1's entry stays below unchanged.) Story 2.4 finalizes the heading.
   - [x] README: add a "Grown-up Area" row/line (how to open it; what the footer shows) and add the new files to the Files section.
   - [x] `npm test` green (all existing tests + new `gate`, `diagnostics`, storage write-failure tests). `test/missions.test.js` untouched.
-- [ ] **Task 9: Manual check (Matt)** (AC: 1–4). Tick only what was actually run.
+- [x] **Task 9: Manual check (Matt)** (AC: 1–4). Tick only what was actually run.
   - [x] Local (`npm start`, 127.0.0.1:4173): entry visible but discreet; Gate shows a teen word + 4 numerals; wrong tap / ✕ / background / Esc all close silently; reopening shows a new number; correct tap opens the Area; footer shows `dev`, `live`, storage status, "Not installed" warning, counts matching the Sticker Book; Enter on the start screen still starts Play; B still opens the Sticker Book; Tab+Enter can operate the Gate.
-  - [ ] Preview (`/flyingtolearn/next/`): footer shows `r2-<sha>` and `next`; on the installed iPad Preview: `Installed: yes`, storage `persisted`; no CSP violations in the console.
+  - [x] Preview (`/flyingtolearn/next/`): footer shows `r2-<sha>` and `next`; on the installed iPad Preview: `Installed: yes`, storage `persisted`; no CSP violations in the console.
 
 ## Dev Notes
 
@@ -191,7 +191,7 @@ Claude Sonnet 5.5
 - Implemented Tasks 0-8 on branch `feat/2-1-grownup-gate` (from `next`). `npm test`: 113 pass (new: gate, diagnostics, storage write-failure).
 - Gate pass path is `onGatePass()` in `main.js` (reusable by Story 2.3). Gate/Area ignore keys other than Escape so native Tab/Enter work; opening tap is guarded by `gateReadyAt` (400 ms).
 - `sw.js` RELEASE bumped to `r2`, so `test/sw.test.js` expectations of `ftl-*-r1-abc1234` were updated to `r2`.
-- Task 9 local checks run and passed by Matt (2026-12-11). Preview / iPad checks still pending. Nothing committed.
+- Task 9 local checks run and passed by Matt (2026-12-11). Preview / iPad check confirmed by Matt on the iPad (footer showed r2-88aa7a3, Installed: yes, storage persisted). Committed and merged into `next` (88aa7a3).
 
 ### File List
 
