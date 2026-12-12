@@ -10,6 +10,11 @@ import { STICKERS, STICKER_IDS } from './content/stickers.js';
 import { award, bookSlots } from './logic/stickers.js';
 import { renderStickerBook } from './ui/sticker-book.js';
 import { registerServiceWorker } from './platform/sw-register.js';
+import { getChannel } from './platform/channel.js';
+import { readDiagnostics } from './platform/diagnostics.js';
+import { newGate, checkGate } from './logic/gate.js';
+import { renderGate } from './ui/gate.js';
+import { renderGrownup } from './ui/grownup.js';
 import { outcomeFromMisses, streamTouch, skillRecord } from './logic/round.js';
 import {
   ROUNDS_PER_MISSION,
@@ -136,7 +141,7 @@ function renderProgress() {
 
 function show(id) {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  for (const o of ['start', 'picker', 'sticker', 'sticker-book']) $(o).hidden = o !== id;
+  for (const o of ['start', 'picker', 'sticker', 'sticker-book', 'gate', 'grownup']) $(o).hidden = o !== id;
 }
 
 // ---------- Mission control (cancellable async scripts) ----------
@@ -949,6 +954,73 @@ function closeBook() {
   else show('start');
 }
 
+// ---------- Grown-up Gate and Area (start screen only) ----------
+let gateReadyAt = 0;
+let currentGate = null;
+function openGate() {
+  if (started || $('start').hidden) return;
+  stopVoice();
+  clearTimeout(bubbleTimer);
+  $('bubble').classList.add('hidden');
+  currentGate = newGate();
+  renderGate({ textEl: $('gate-text'), choicesEl: $('gate-choices') }, currentGate, { onPick: pickGate });
+  show('gate');
+  gateReadyAt = performance.now() + 400; // the opening tap can't land on a choice
+}
+function dismissGate() {
+  if (performance.now() < gateReadyAt) return;
+  currentGate = null;
+  show('start'); // silent: no sound, no message, no lockout
+}
+function pickGate(n) {
+  if (performance.now() < gateReadyAt || !currentGate) return;
+  const ok = checkGate(currentGate, n);
+  currentGate = null;
+  if (ok) onGatePass();
+  else show('start');
+}
+// Single pass path: Story 2.3 reuses the Gate to clear the lock.
+function onGatePass() {
+  openGrownup();
+}
+function grownupView() {
+  const st = store ? store.status() : null;
+  const stickers = owned();
+  return {
+    channel: getChannel(),
+    storeFailed: !store,
+    readOnly: !!st?.readOnly,
+    readOnlyReason: st?.reason ?? null,
+    writeFailed: !!st?.writeFailed,
+    stickerKinds: STICKER_IDS.filter((id) => stickers[id] > 0).length,
+    stickerSetSize: STICKER_IDS.length,
+    stickerTotal: Object.values(stickers).reduce((a, n) => a + (n > 0 ? n : 0), 0),
+    skillRecords: store ? store.get().skills.length : 0,
+    diag: null,
+  };
+}
+function openGrownup() {
+  const view = grownupView();
+  renderGrownup($('grownup-footer'), view);
+  show('grownup');
+  readDiagnostics(view.channel).then((diag) => {
+    if (!$('grownup').hidden) renderGrownup($('grownup-footer'), { ...grownupView(), diag });
+  });
+}
+function closeGrownup() {
+  show('start');
+}
+$('grownup-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  openGate();
+});
+$('gate').addEventListener('click', (e) => {
+  if (e.target === $('gate') || e.target === $('gate-close')) dismissGate();
+});
+$('grownup').addEventListener('click', (e) => {
+  if (e.target === $('grownup') || e.target === $('grownup-close')) closeGrownup();
+});
+
 async function begin() {
   if (started) return;
   started = true;
@@ -1003,6 +1075,14 @@ const BARE_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab']
 const isShortcut = (e) => e.metaKey || e.ctrlKey || e.altKey || BARE_KEYS.has(e.key);
 
 window.addEventListener('keydown', (e) => {
+  if (!$('gate').hidden || !$('grownup').hidden) {
+    // Grown-up screens: only Escape is ours; Tab/Enter/Space work natively on the focused buttons.
+    if (e.key === 'Escape') {
+      if (!$('gate').hidden) dismissGate();
+      else closeGrownup();
+    }
+    return;
+  }
   if (!$('sticker-book').hidden) {
     if (e.repeat || isShortcut(e)) return;
     e.preventDefault();
@@ -1014,6 +1094,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault(); // a focused button must not also be "clicked"
       if (e.target === $('book-btn')) openBook();
+      else if (e.target === $('grownup-btn')) openGate();
       else begin();
     } else if (e.key === 'b' || e.key === 'B') {
       e.preventDefault();
@@ -1043,4 +1124,4 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Offline + updates: a waiting update is applied only on the start screen, before Play.
-registerServiceWorker({ canApplyUpdate: () => !started && $('sticker-book').hidden });
+registerServiceWorker({ canApplyUpdate: () => !started && $('sticker-book').hidden && $('gate').hidden && $('grownup').hidden });

@@ -2,6 +2,14 @@
 
 Newest first. Heading format is exactly `## r<N>: <title>`.
 
+## r2: Time to land (in progress)
+
+**What changed:** A Grown-up Area now exists, behind a small check the Pilot can't pass.
+
+- Grown-up Gate and Area: a faint ⚙️ in the top-right corner of the start screen opens a check ("Tap the number seventeen" with four numerals). A wrong tap or ✕ just closes it, silently. The right one opens the Grown-up Area, with a settings placeholder and a footer showing the release, channel, storage status, install status and Sticker / Skill Record counts. Nothing is spoken and the Pilot sees no change.
+
+**What to watch for:** Can the Grown-up find the ⚙️ entry (top-right of the start screen)? Is the footer's release / storage / install info right on the iPad?
+
 ## r1: Stickers that are kept forever
 
 **What changed:** Every push is now tested and deployed through a Preview (`/next/`) before it can reach the Live Game. The Pilot now has a Sticker Book (below).

@@ -335,3 +335,21 @@ test('requestPersist: absent API or rejection never throws', async () => {
   setNav({ storage: { persist: () => { throw new Error('sync'); } } });
   assert.doesNotThrow(() => requestPersist());
 });
+
+test('write failure is reported in status(), memory still updated, next good write clears it', () => {
+  const q = quiet();
+  try {
+    const { storage, store } = mk({});
+    assert.equal(store.status().writeFailed, false);
+    storage.failSet = true;
+    store.update((d) => { d.stickers.trex = 1; });
+    assert.equal(store.status().writeFailed, true);
+    assert.equal(store.get().stickers.trex, 1);
+    storage.failSet = false;
+    store.update((d) => { d.stickers.trex = 2; });
+    assert.equal(store.status().writeFailed, false);
+    assert.equal(store.status().readOnly, false);
+  } finally {
+    q.restore();
+  }
+});

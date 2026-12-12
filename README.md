@@ -86,6 +86,10 @@ Because Live and Preview are one site, every run republishes both. Two consequen
 2. Then Settings → Pages → Source → **GitHub Actions**. Doing this before step 1 takes the Live Game down.
 3. Settings → Environments → github-pages → Deployment branches → add `next`. Without this, pushes to `next` are rejected by the environment. The `github-pages` environment only appears after the first Actions deploy, so do this once step 2's first run has finished.
 
+## Grown-up Area
+
+On the start screen, tap the faint ⚙️ in the top-right corner, then tap the numeral for the written number. A wrong tap, ✕ or Esc closes it silently. The footer shows the release id (`dev` locally), channel (`live` / `next`), storage status, install status ("Not installed" warning if not on the Home Screen) and Sticker / Skill Record counts.
+
 ## Files
 
 - `js/main.js`: game loop, flight, drawing, mission scripts
@@ -93,6 +97,9 @@ Because Live and Preview are one site, every run republishes both. Two consequen
 - `js/audio.js`: voice clips and speech fallback, plus synthesized sound effects
 - `js/input.js`: keyboard and pointer steering
 - `js/lines.js`: the co-pilot talk track
+- `js/logic/gate.js`: pure Grown-up Gate (spelled-out teen number, four numerals; unit-tested)
+- `js/platform/diagnostics.js`: release id, install and storage-persistence probes for the Grown-up Area footer
+- `js/ui/gate.js`, `js/ui/grownup.js`: Gate and Grown-up Area views
 - `js/platform/sw-register.js`: registers the service worker; applies updates only on the start screen
 - `sw.js`, `precache.json`, `manifest.webmanifest`: offline cache, its file list, home-screen install
 - `scripts/gen-precache.mjs`, `scripts/gen-icons.mjs`: generate `precache.json` and the placeholder icons
