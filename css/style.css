@@ -467,6 +467,37 @@ body {
   margin: 0;
 }
 
+.grownup-card h3 {
+  font-size: 20px;
+  margin: 10px 0 4px;
+}
+.timer-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0;
+}
+.timer-option {
+  min-width: 88px;
+  min-height: 56px;
+  border: 3px solid rgba(31, 59, 87, 0.2);
+  border-radius: 16px;
+  background: white;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.timer-option.selected {
+  background: #1d3f91;
+  border-color: #142d6b;
+  color: white;
+  font-weight: 800;
+}
+.timer-option.selected::before {
+  content: '✓ ';
+}
 .grownup-note {
   background: #fff3cd;
   border-radius: 12px;

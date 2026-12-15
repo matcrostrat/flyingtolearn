@@ -14,7 +14,9 @@ import { getChannel } from './platform/channel.js';
 import { readDiagnostics } from './platform/diagnostics.js';
 import { newGate, checkGate } from './logic/gate.js';
 import { renderGate } from './ui/gate.js';
-import { renderGrownup } from './ui/grownup.js';
+import { renderGrownup, renderTimerSetting } from './ui/grownup.js';
+import { TIMER_OPTIONS } from './logic/save.js';
+import { newSession, tick, visibleDt } from './logic/session.js';
 import { outcomeFromMisses, streamTouch, skillRecord } from './logic/round.js';
 import {
   ROUNDS_PER_MISSION,
@@ -52,6 +54,11 @@ const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans
 const STICKER_ART = Object.fromEntries(STICKERS.map((s) => [s.id, s.art]));
 const localOwned = {}; // fallback only if the store failed to start
 const owned = () => (store ? store.get().stickers : localOwned);
+let localTimerMin = 0; // fallback only if the store failed to start
+const timerMin = () => (store ? store.get().settings.timerMin : localTimerMin);
+
+// The Session: visible play time since Play, in memory only (never saved; fresh at each open).
+let session = null;
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -898,13 +905,25 @@ function draw() {
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+  const rawSec = (now - last) / 1000;
+  const dt = Math.max(0, Math.min(0.05, rawSec));
   last = now;
+  if (session) {
+    // Raw delta (not the game's 0.05 s clamp), capped per frame at MAX_TICK_SEC; nothing while hidden.
+    // Nothing shown to the Pilot.
+    const wasUp = session.timeUp;
+    session = tick(session, visibleDt(rawSec, document.hidden));
+    if (!wasUp && session.timeUp) console.info('[ftl]', 'session time up', session.limitMin, 'min');
+  }
   update(dt);
   draw();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+// The first frame back from hidden must not carry the hidden gap.
+document.addEventListener('visibilitychange', () => {
+  last = performance.now();
+});
 
 // ---------- Screens & controls ----------
 initInput(canvas);
@@ -999,15 +1018,50 @@ function grownupView() {
     diag: null,
   };
 }
+function notSavedNote() {
+  if (!store) return 'Storage failed to start: this setting lasts only until the game is closed.';
+  if (store.isReadOnly()) return 'Saved data is read-only here: this setting lasts only until the game is closed.';
+  if (store.status().writeFailed) return 'This setting could not be saved: it lasts only until the game is closed.';
+  return null;
+}
+let grownupReadyAt = 0; // the tap that passed the Gate can't land on a setting or the backdrop
+let grownupDiag = null; // last diagnostics read, kept so footer refreshes don't drop back to "loading"
+function renderTimer() {
+  renderTimerSetting(
+    $('grownup-timer'),
+    { timerMin: timerMin(), options: TIMER_OPTIONS, notSaved: notSavedNote() },
+    { onChoose: chooseTimer },
+  );
+}
+// Saved at the setting-change event; a running Session keeps its limit (applies from the next Play).
+function chooseTimer(n) {
+  if (performance.now() < grownupReadyAt || !TIMER_OPTIONS.includes(n)) return;
+  if (store) {
+    store.update((d) => {
+      d.settings.timerMin = n;
+    });
+  } else {
+    localTimerMin = n;
+  }
+  renderTimer();
+  renderGrownup($('grownup-footer'), { ...grownupView(), diag: grownupDiag }); // surface a write failure
+  const b = $('grownup-timer').querySelector(`[data-min="${n}"]`);
+  if (b) b.focus(); // keep keyboard users' place after re-rendering
+}
 function openGrownup() {
+  grownupDiag = null;
+  renderTimer();
   const view = grownupView();
   renderGrownup($('grownup-footer'), view);
   show('grownup');
+  grownupReadyAt = performance.now() + 400;
   readDiagnostics(view.channel).then((diag) => {
+    grownupDiag = diag;
     if (!$('grownup').hidden) renderGrownup($('grownup-footer'), { ...grownupView(), diag });
   });
 }
 function closeGrownup() {
+  if (performance.now() < grownupReadyAt) return;
   show('start');
 }
 $('grownup-btn').addEventListener('click', (e) => {
@@ -1025,6 +1079,7 @@ async function begin() {
   if (started) return;
   started = true;
   const ready = primeAudio(); // synchronous: must run inside the tap/key gesture
+  session = newSession(timerMin());
   requestPersist(); // fire-and-forget, best effort
   $('start').hidden = true;
   sfx.sparkle(); // instant feedback while voice clips load

@@ -69,6 +69,7 @@
   "js/logic/gate.js",
   "js/logic/round.js",
   "js/logic/save.js",
+  "js/logic/session.js",
   "js/logic/stickers.js",
   "js/main.js",
   "js/missions.js",

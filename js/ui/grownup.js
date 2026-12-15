@@ -1,4 +1,4 @@
-// Grown-up Area view: settings placeholder plus a diagnostics footer, built from a plain snapshot.
+// Grown-up Area view: the Session Timer setting plus a diagnostics footer, built from plain snapshots.
 // Never imports the save or the store. Grown-up text may be read; nothing here is spoken.
 import { storageLabel } from '../platform/diagnostics.js';
 
@@ -17,6 +17,38 @@ function note(parent, text) {
   p.className = 'grownup-note';
   p.textContent = text;
   parent.appendChild(p);
+}
+
+/** Session Timer choices. view = { timerMin, options, notSaved }; options come from main.js
+ *  (this module never imports the save). The current choice is marked with aria-pressed + `selected`. */
+export function renderTimerSetting(el, view, { onChoose }) {
+  el.textContent = '';
+  const p = document.createElement('p');
+  p.textContent =
+    'How long the Pilot can fly. When time is up, the current Mission finishes, then the jet lands. ' +
+    'A change applies from the next Session.';
+  el.appendChild(p);
+  const group = document.createElement('div');
+  group.className = 'timer-options';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Session Timer');
+  for (const min of view.options) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'timer-option';
+    b.dataset.min = String(min);
+    b.textContent = min === 0 ? 'Off' : `${min} min`;
+    const on = min === view.timerMin;
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (on) b.classList.add('selected');
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onChoose(Number(b.dataset.min));
+    });
+    group.appendChild(b);
+  }
+  el.appendChild(group);
+  if (typeof view.notSaved === 'string') note(el, view.notSaved);
 }
 
 /** @param {HTMLElement} el the footer element

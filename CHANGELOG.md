@@ -6,9 +6,10 @@ Newest first. Heading format is exactly `## r<N>: <title>`.
 
 **What changed:** A Grown-up Area now exists, behind a small check the Pilot can't pass.
 
-- Grown-up Gate and Area: a faint ⚙️ in the top-right corner of the start screen opens a check ("Tap the number seventeen" with four numerals). A wrong tap or ✕ just closes it, silently. The right one opens the Grown-up Area, with a settings placeholder and a footer showing the release, channel, storage status, install status and Sticker / Skill Record counts. Nothing is spoken and the Pilot sees no change.
+- Grown-up Gate and Area: a faint ⚙️ in the top-right corner of the start screen opens a check ("Tap the number seventeen" with four numerals). A wrong tap or ✕ just closes it, silently. The right one opens the Grown-up Area, with settings and a footer showing the release, channel, storage status, install status and Sticker / Skill Record counts. Nothing is spoken and the Pilot sees no change.
+- Session Timer: the Grown-up Area now has a Session Timer (Off, 10, 15, 20, 30 minutes; saved). It counts only time the game is on screen, starts fresh at each Play, and a change applies from the next Session. Nothing happens yet when it runs out (landing comes next) and the Pilot sees no change.
 
-**What to watch for:** Can the Grown-up find the ⚙️ entry (top-right of the start screen)? Is the footer's release / storage / install info right on the iPad?
+**What to watch for:** Can the Grown-up find the ⚙️ entry (top-right of the start screen)? Is the footer's release / storage / install info right on the iPad? Is the current timer choice obvious at a glance?
 
 ## r1: Stickers that are kept forever
 

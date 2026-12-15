@@ -33,3 +33,7 @@
 - The precache drift test imports the generator's walk and dir list, so a shipped file outside `DIRS`/`FILES` (e.g. a new top-level `fonts/`) is missed by both. Spec allows the sharing; consider deriving from `git ls-files` minus the rsync excludes (`test/release.test.js:4`).
 - The `*.github.io` origin is shared with the owner's other repos: CSP `'self'` covers them, CacheStorage/localStorage are shared, and `SKIP_WAITING` is accepted from any same-origin client. Inherent to GitHub Pages hosting; a custom domain would isolate it (`sw.js:50`).
 - `SKIP_WAITING` from the start-screen tab also takes over every other open tab of the same channel (including one mid-Session), and `activate` deletes the old cache under it; only the sender reloads. Reason deferred: impact is minimal (JS loaded and voice decoded at start) and the iPad home-screen app is a single client. Fix if needed: `skipWaiting()` only when `(await clients.matchAll()).length <= 1` (`sw.js:50`).
+
+## Deferred from: code review of 2-2-session-timer-setting.md (2026-12-14)
+
+- The Grown-up Area's timer choice (and footer) are rendered once on open; a cross-tab `storage` event that reloads the store doesn't re-render them, so the ✓ can show a stale value while the next Session uses the reloaded one. Unlikely on the single-client iPad. Fix if needed: re-render when `!$('grownup').hidden` after `shared.reload()` (`js/main.js:1026`, `js/platform/storage.js:159`).
