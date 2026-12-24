@@ -90,7 +90,7 @@ Because Live and Preview are one site, every run republishes both. Two consequen
 
 On the start screen, tap the faint ⚙️ in the top-right corner, then tap the numeral for the written number. A wrong tap, ✕ or Esc closes it silently. The footer shows the release id (`dev` locally), channel (`live` / `next`), storage status, install status ("Not installed" warning if not on the Home Screen) and Sticker / Skill Record counts.
 
-The Session Timer (Off, 10, 15, 20 or 30 minutes) is saved and counts only time the game is on screen, starting fresh at each Play; a change applies from the next Session.
+The Session Timer (Off, 10, 15, 20 or 30 minutes) is saved and counts only time the game is on screen, starting fresh at each Play; a change applies from the next Session. When it runs out, the current Mission finishes, the jet lands and Play stays locked (it shows the Sticker Book instead, also after closing and reopening) until a Grown-up passes the Gate; the next Play then starts a new Session. If saved data is read-only, the lock lasts only until the game is closed.
 
 ## Files
 
@@ -99,7 +99,7 @@ The Session Timer (Off, 10, 15, 20 or 30 minutes) is saved and counts only time 
 - `js/audio.js`: voice clips and speech fallback, plus synthesized sound effects
 - `js/input.js`: keyboard and pointer steering
 - `js/lines.js`: the co-pilot talk track
-- `js/logic/session.js`: pure Session timer (visible play time, expiry; unit-tested)
+- `js/logic/session.js`: Session timer, landing decision and lock helpers (pure, unit-tested)
 - `js/logic/gate.js`: pure Grown-up Gate (spelled-out teen number, four numerals; unit-tested)
 - `js/platform/diagnostics.js`: release id, install and storage-persistence probes for the Grown-up Area footer
 - `js/ui/gate.js`, `js/ui/grownup.js`: Gate and Grown-up Area views

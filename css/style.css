@@ -336,6 +336,21 @@ body {
   box-shadow: 0 4px 0 rgba(31, 59, 87, 0.15);
 }
 
+.book-cell.owned.new {
+  box-shadow: 0 0 0 5px #f7c641, 0 4px 0 rgba(31, 59, 87, 0.15);
+  animation: book-new 1.6s ease-in-out infinite;
+}
+
+@keyframes book-new {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
 .book-cell.empty {
   border: 4px dashed rgba(31, 59, 87, 0.18);
   background: rgba(255, 255, 255, 0.35);

@@ -16,7 +16,9 @@ import { newGate, checkGate } from './logic/gate.js';
 import { renderGate } from './ui/gate.js';
 import { renderGrownup, renderTimerSetting } from './ui/grownup.js';
 import { TIMER_OPTIONS } from './logic/save.js';
-import { newSession, tick, visibleDt } from './logic/session.js';
+import {
+  newSession, tick, visibleDt, shouldLand, onMissionComplete, markLanded, isLocked, landedLock, clearedLock,
+} from './logic/session.js';
 import { outcomeFromMisses, streamTouch, skillRecord } from './logic/round.js';
 import {
   ROUNDS_PER_MISSION,
@@ -57,6 +59,9 @@ const owned = () => (store ? store.get().stickers : localOwned);
 let localTimerMin = 0; // fallback only if the store failed to start
 const timerMin = () => (store ? store.get().settings.timerMin : localTimerMin);
 
+let localLock = false; // fallback only if the store failed to start
+const locked = () => (store ? isLocked(store.get().lock) : localLock);
+
 // The Session: visible play time since Play, in memory only (never saved; fresh at each open).
 let session = null;
 
@@ -84,7 +89,8 @@ const bounds = () => ({ minY: H * 0.14, maxY: H * 0.86 });
 const scrollSpeed = () => Math.min(Math.max(W * 0.19, 150), 290);
 
 // ---------- World state ----------
-const plane = { x: 0, y: 0, vy: 0, autopilotY: null, lastBoing: 0 };
+const plane = { x: 0, y: 0, vy: 0, autopilotY: null, lastBoing: 0, landing: null };
+const LAND_SEC = 4; // how long the descent takes
 let worldX = 0; // total distance flown, drives parallax
 let scrollFactor = 1; // eased toward target, lets the world slow during "count together"
 let scrollTarget = 1;
@@ -179,6 +185,10 @@ function abortMission() {
 }
 
 async function startMission(kind) {
+  if (shouldLand(session)) {
+    land();
+    return;
+  }
   abortMission();
   show(null);
   $('hud').hidden = false;
@@ -418,22 +428,84 @@ async function completeMission(kind) {
   await guard(say('complete_1'));
   await guard(say(kind === 'count' ? 'complete_count' : 'complete_sort'));
   $('sticker-next').hidden = false;
-  // If nobody taps, gently go back to the missions.
+  // If nobody taps, gently go on (back to the missions, or landing if time is up).
   await guard(wait(6));
-  showPicker();
+  afterSticker();
+}
+function afterSticker() {
+  if (onMissionComplete(session) === 'land') land();
+  else showPicker();
 }
 let stickerReadyAt = 0;
 function leaveSticker() {
-  if (!$('sticker').hidden && performance.now() >= stickerReadyAt) showPicker();
+  if (!$('sticker').hidden && performance.now() >= stickerReadyAt) afterSticker();
 }
 
 function showPicker() {
+  if (shouldLand(session)) {
+    land();
+    return;
+  }
   abortMission();
   $('hud').hidden = true;
   $('shelf').innerHTML = stickers.map((id) => `<span>${STICKER_ART[id]}</span>`).join('');
   selectCard(selected);
   show('picker');
   say('pick_mission');
+}
+
+// ---------- Landing ----------
+let landedThisOpen = false; // keeps a waiting update from reloading away an in-memory lock
+function writeLock() {
+  const at = new Date().toISOString();
+  if (store) {
+    store.update((d) => {
+      d.lock = landedLock(d.lock, at);
+    });
+  } else {
+    localLock = true;
+  }
+}
+function landingDone() {
+  return new Promise((resolve) => {
+    const check = () => (!plane.landing || plane.landing.t >= LAND_SEC ? resolve() : setTimeout(check, 100));
+    check();
+  });
+}
+function resetFlight() {
+  const { minY, maxY } = bounds();
+  plane.landing = null;
+  plane.y = (minY + maxY) / 2;
+  plane.vy = 0;
+  scrollTarget = 1;
+}
+async function land() {
+  abortMission();
+  session = markLanded(session);
+  landedThisOpen = true;
+  writeLock(); // before anything is spoken or animated, so closing mid-landing still reopens locked
+  $('hud').hidden = true;
+  show(null);
+  plane.landing = { t: 0, e: 0, fromY: plane.y };
+  try {
+    await guard(Promise.all([say('refuel'), landingDone()]));
+  } catch (e) {
+    if (e !== ABORT) console.error('[ftl]', 'landing', e);
+    return;
+  }
+  openLandedBook();
+}
+function openLandedBook() {
+  bookFrom = 'landed';
+  renderStickerBook($('book-grid'), bookSlots(owned(), STICKERS), { highlight: new Set(stickers) });
+  show('sticker-book');
+  bookReadyAt = performance.now() + 1500; // a stray tap can't close it before he sees it
+}
+function endSession() {
+  session = null;
+  started = false;
+  resetFlight();
+  show('start');
 }
 
 // ---------- Particles ----------
@@ -458,6 +530,7 @@ function burst(x, y, n, confetti = false) {
 
 function rescaleWorld(sx, sy) {
   plane.y *= sy;
+  if (plane.landing) plane.landing.fromY *= sy;
   if (plane.autopilotY != null) plane.autopilotY *= sy;
   for (const col of [column, ...leaving]) {
     if (!col) continue;
@@ -486,29 +559,43 @@ function update(dt) {
   plane.x = W * 0.22;
   const { minY, maxY } = bounds();
   if (!plane.y) plane.y = (minY + maxY) / 2;
-  let intent = steerIntent(plane.y);
-  if (plane.autopilotY != null) intent = Math.max(-1, Math.min(1, (plane.autopilotY - plane.y) / 80));
-  const acc = H * 3.2;
-  const maxV = H * 0.85;
-  plane.vy += intent * acc * dt;
-  plane.vy *= Math.exp(-(intent === 0 ? 5 : 2.2) * dt);
+  if (plane.landing) {
+    // Landing: ease down onto the grass; no steering, cloud pull or soft bounds (the ground is below maxY).
+    const L = plane.landing;
+    L.t += dt;
+    const p = Math.min(1, L.t / LAND_SEC);
+    L.e = 1 - Math.pow(1 - p, 3);
+    const groundY = H * 0.93 - planeSize() * 0.3;
+    const newY = L.fromY + (groundY - L.fromY) * L.e;
+    plane.vy = dt > 0 ? (newY - plane.y) / dt : 0;
+    plane.y = newY;
+    scrollTarget = Math.max(0, 1 - p);
+  } else {
+    let intent = steerIntent(plane.y);
+    if (plane.autopilotY != null) intent = Math.max(-1, Math.min(1, (plane.autopilotY - plane.y) / 80));
+    const acc = H * 3.2;
+    const maxV = H * 0.85;
+    plane.vy += intent * acc * dt;
+    plane.vy *= Math.exp(-(intent === 0 ? 5 : 2.2) * dt);
 
-  // Gentle pull toward the nearest answer cloud as a column approaches.
-  if (column && !column.decided && !column.hold) {
-    const ahead = column.x - plane.x;
-    if (ahead > 0 && ahead < column.rx * 2.4) {
-      const near = chooseCloud(plane.y, column.clouds, column.reach * 1.2);
-      if (near) plane.vy += (near.y - plane.y) * 2.2 * dt;
+    // Gentle pull toward the nearest answer cloud as a column approaches.
+    if (column && !column.decided && !column.hold) {
+      const ahead = column.x - plane.x;
+      if (ahead > 0 && ahead < column.rx * 2.4) {
+        const near = chooseCloud(plane.y, column.clouds, column.reach * 1.2);
+        if (near) plane.vy += (near.y - plane.y) * 2.2 * dt;
+      }
     }
-  }
-  plane.vy = Math.max(-maxV, Math.min(maxV, plane.vy));
-  plane.y += plane.vy * dt;
-  const b = softBounds(plane.y, plane.vy, minY, maxY);
-  plane.y = b.y;
-  plane.vy = b.vy;
-  if (b.bounced && time - plane.lastBoing > 0.6) {
-    plane.lastBoing = time;
-    sfx.boing();
+    plane.vy = Math.max(-maxV, Math.min(maxV, plane.vy));
+    plane.y += plane.vy * dt;
+    const b = softBounds(plane.y, plane.vy, minY, maxY);
+    plane.y = b.y;
+    plane.vy = b.vy;
+    if (b.bounced && time - plane.lastBoing > 0.6) {
+      plane.lastBoing = time;
+      sfx.boing();
+    }
+
   }
 
   // Contrail
@@ -716,7 +803,8 @@ const planeSize = () => Math.min(H * 0.075, 70);
 // A friendly navy-and-gold fighter jet (original art, no real insignia).
 function drawPlane() {
   const s = planeSize();
-  const bob = Math.sin(time * 2.5) * 3;
+  const settle = plane.landing ? 1 - plane.landing.e : 1; // the jet sits still once it has landed
+  const bob = Math.sin(time * 2.5) * 3 * settle;
   const tilt = Math.max(-0.45, Math.min(0.45, plane.vy / (H * 1.4)));
   const NAVY = '#1d3f91';
   const NAVY_DARK = '#142d6b';
@@ -726,7 +814,7 @@ function drawPlane() {
   g.rotate(tilt);
 
   // Afterburner flicker
-  const flame = s * (0.45 + Math.random() * 0.2);
+  const flame = s * (0.45 + Math.random() * 0.2) * (0.3 + 0.7 * settle);
   g.fillStyle = 'rgba(255, 170, 60, 0.85)';
   g.beginPath();
   g.ellipse(-s * 1.62 - flame * 0.5, s * 0.04, flame * 0.6, s * 0.13, 0, 0, Math.PI * 2);
@@ -956,13 +1044,17 @@ let bookFrom = 'start'; // the screen the Sticker Book returns to
 function openBook() {
   // Opens from the start screen (before Play) or from the Mission Picker, never mid-Mission.
   if (started && $('picker').hidden) return;
+  if (started && shouldLand(session)) {
+    land(); // landing ends in the Sticker Book anyway
+    return;
+  }
   bookFrom = started ? 'picker' : 'start';
   primeAudio();
   const slots = bookSlots(owned(), STICKERS);
   renderStickerBook($('book-grid'), slots);
   show('sticker-book');
   bookReadyAt = performance.now() + 400; // the opening tap/key can't close it at once
-  say(slots.some((s) => s.count > 0) ? 'sticker_book' : 'sticker_book_empty');
+  say(locked() ? 'locked_play' : slots.some((s) => s.count > 0) ? 'sticker_book' : 'sticker_book_empty');
 }
 function closeBook() {
   if (performance.now() < bookReadyAt) return;
@@ -970,6 +1062,7 @@ function closeBook() {
   clearTimeout(bubbleTimer);
   $('bubble').classList.add('hidden');
   if (bookFrom === 'picker') showPicker();
+  else if (bookFrom === 'landed') endSession();
   else show('start');
 }
 
@@ -998,11 +1091,21 @@ function pickGate(n) {
   if (ok) onGatePass();
   else show('start');
 }
-// Single pass path: Story 2.3 reuses the Gate to clear the lock.
+// Single pass path: it also clears the lock when the game was locked.
 function onGatePass() {
-  openGrownup();
+  const wasLocked = locked();
+  if (wasLocked) {
+    if (store) {
+      store.update((d) => {
+        d.lock = clearedLock(d.lock);
+      });
+    } else {
+      localLock = false;
+    }
+  }
+  openGrownup({ justUnlocked: wasLocked });
 }
-function grownupView() {
+function grownupView(extra = {}) {
   const st = store ? store.status() : null;
   const stickers = owned();
   return {
@@ -1016,6 +1119,7 @@ function grownupView() {
     stickerTotal: Object.values(stickers).reduce((a, n) => a + (n > 0 ? n : 0), 0),
     skillRecords: store ? store.get().skills.length : 0,
     diag: null,
+    ...extra,
   };
 }
 function notSavedNote() {
@@ -1025,6 +1129,7 @@ function notSavedNote() {
   return null;
 }
 let grownupReadyAt = 0; // the tap that passed the Gate can't land on a setting or the backdrop
+let grownupUnlocked = false; // the Area was just opened by a Gate pass that cleared the lock
 let grownupDiag = null; // last diagnostics read, kept so footer refreshes don't drop back to "loading"
 function renderTimer() {
   renderTimerSetting(
@@ -1044,20 +1149,21 @@ function chooseTimer(n) {
     localTimerMin = n;
   }
   renderTimer();
-  renderGrownup($('grownup-footer'), { ...grownupView(), diag: grownupDiag }); // surface a write failure
+  renderGrownup($('grownup-footer'), { ...grownupView({ justUnlocked: grownupUnlocked }), diag: grownupDiag }); // surface a write failure
   const b = $('grownup-timer').querySelector(`[data-min="${n}"]`);
   if (b) b.focus(); // keep keyboard users' place after re-rendering
 }
-function openGrownup() {
+function openGrownup(opts = {}) {
   grownupDiag = null;
+  grownupUnlocked = !!opts.justUnlocked;
   renderTimer();
-  const view = grownupView();
+  const view = grownupView({ justUnlocked: grownupUnlocked });
   renderGrownup($('grownup-footer'), view);
   show('grownup');
   grownupReadyAt = performance.now() + 400;
   readDiagnostics(view.channel).then((diag) => {
     grownupDiag = diag;
-    if (!$('grownup').hidden) renderGrownup($('grownup-footer'), { ...grownupView(), diag });
+    if (!$('grownup').hidden) renderGrownup($('grownup-footer'), { ...grownupView({ justUnlocked: grownupUnlocked }), diag });
   });
 }
 function closeGrownup() {
@@ -1077,9 +1183,14 @@ $('grownup').addEventListener('click', (e) => {
 
 async function begin() {
   if (started) return;
+  if (locked()) {
+    openBook(); // locked after a landing: Play shows the Sticker Book (a Grown-up unlocks it)
+    return;
+  }
   started = true;
   const ready = primeAudio(); // synchronous: must run inside the tap/key gesture
   session = newSession(timerMin());
+  stickers.length = 0; // a new Session starts a fresh shelf and landing highlight
   requestPersist(); // fire-and-forget, best effort
   $('start').hidden = true;
   sfx.sparkle(); // instant feedback while voice clips load
@@ -1179,4 +1290,4 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Offline + updates: a waiting update is applied only on the start screen, before Play.
-registerServiceWorker({ canApplyUpdate: () => !started && $('sticker-book').hidden && $('gate').hidden && $('grownup').hidden });
+registerServiceWorker({ canApplyUpdate: () => !started && !landedThisOpen && $('sticker-book').hidden && $('gate').hidden && $('grownup').hidden });

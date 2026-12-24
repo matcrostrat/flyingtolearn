@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_TICK_SEC, newSession, tick, visibleDt } from '../js/logic/session.js';
-import { TIMER_OPTIONS } from '../js/logic/save.js';
+import {
+  MAX_TICK_SEC, newSession, tick, visibleDt,
+  shouldLand, onMissionComplete, markLanded, isLocked, landedLock, clearedLock,
+} from '../js/logic/session.js';
+import { TIMER_OPTIONS, defaultSave, normalize } from '../js/logic/save.js';
 
 const run = (s, n, dt) => {
   for (let i = 0; i < n; i++) s = tick(s, dt);
@@ -81,4 +84,62 @@ test('a setting change applies from the next Session only', () => {
   assert.equal(tick(next, 600).timeUp, false);
   assert.equal(tick(next, 1799).timeUp, false);
   assert.equal(tick(next, 1800).timeUp, true);
+});
+
+const ISO = '2026-12-11T18:00:00.000Z';
+
+test('onMissionComplete is picker before expiry and land after', () => {
+  const s = newSession(10);
+  assert.equal(onMissionComplete(run(s, 599, 1)), 'picker');
+  assert.equal(onMissionComplete(run(s, 600, 1)), 'land');
+  assert.equal(onMissionComplete(run(newSession(0), 36000, 1)), 'picker');
+  assert.equal(onMissionComplete(null), 'picker');
+  assert.equal(onMissionComplete(undefined), 'picker');
+});
+
+test('landing happens at most once per Session', () => {
+  const expired = Object.freeze(run(newSession(10), 600, 1));
+  const landed = markLanded(expired);
+  assert.equal(landed.landed, true);
+  assert.equal(shouldLand(landed), false);
+  assert.equal(onMissionComplete(landed), 'picker');
+  assert.equal(expired.landed, undefined);
+  assert.equal(tick(landed, 5).timeUp, true);
+  assert.equal(markLanded(tick(landed, 5)).timeUp, true);
+});
+
+test('shouldLand is false before expiry and true after, with no Mission needed', () => {
+  assert.equal(shouldLand(newSession(10)), false);
+  assert.equal(shouldLand(run(newSession(10), 600, 1)), true);
+  assert.equal(shouldLand(null), false);
+  assert.equal(shouldLand(undefined), false);
+});
+
+test('landedLock and clearedLock set and clear without mutating or dropping fields', () => {
+  const base = Object.freeze({ landed: false, at: null });
+  const on = landedLock(base, ISO);
+  assert.deepEqual(on, { landed: true, at: ISO });
+  assert.deepEqual(clearedLock(Object.freeze(on)), { landed: false, at: null });
+  const extra = Object.freeze({ landed: false, at: null, note: 'x' });
+  assert.equal(landedLock(extra, ISO).note, 'x');
+  assert.equal(clearedLock(Object.freeze({ landed: true, at: ISO, note: 'x' })).note, 'x');
+  assert.deepEqual(landedLock(undefined, ISO), { landed: true, at: ISO });
+  assert.deepEqual(clearedLock(null), { landed: false, at: null });
+  assert.equal(landedLock(base, 12345).at, null);
+});
+
+test('isLocked is true only for landed === true', () => {
+  assert.equal(isLocked({ landed: true, at: ISO }), true);
+  for (const bad of [null, undefined, {}, { landed: 'yes' }, { landed: 1 }, { landed: false }]) {
+    assert.equal(isLocked(bad), false, JSON.stringify(bad));
+  }
+});
+
+test('lock helpers round-trip through the save normalizer', () => {
+  const on = normalize({ ...defaultSave(), lock: landedLock(defaultSave().lock, ISO) });
+  assert.equal(on.lock.landed, true);
+  assert.equal(on.lock.at, ISO);
+  const off = normalize({ ...on, lock: clearedLock(on.lock) });
+  assert.equal(off.lock.landed, false);
+  assert.equal(off.lock.at, null);
 });
