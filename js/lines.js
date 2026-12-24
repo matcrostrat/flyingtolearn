@@ -56,6 +56,7 @@ export const LINES = {
   complete_3: "What a great pilot you are!",
   sticker_book: "Look at all your stickers! Let's fly and get more!",
   sticker_book_empty: "Your sticker book is waiting! Fly a mission to earn your first sticker!",
+  locked_play: "Our plane is resting after a great flight. Here are your stickers! We can fly again when a grown-up says it's time.",
   refuel: "Our plane needs to land and refuel. Great flying today, pilot! See you next time!",
 };
 

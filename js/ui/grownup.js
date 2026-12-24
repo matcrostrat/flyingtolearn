@@ -53,7 +53,7 @@ export function renderTimerSetting(el, view, { onChoose }) {
 
 /** @param {HTMLElement} el the footer element
  *  @param {object} view { channel, readOnly, readOnlyReason, writeFailed, storeFailed, stickerKinds,
- *    stickerTotal, stickerSetSize, skillRecords, diag } (diag null while loading) */
+ *    stickerTotal, stickerSetSize, skillRecords, justUnlocked, diag } (diag null while loading) */
 export function renderGrownup(el, view) {
   el.textContent = '';
   if (view.storeFailed) {
@@ -65,6 +65,9 @@ export function renderGrownup(el, view) {
     );
   } else if (view.writeFailed) {
     note(el, 'The last save failed (storage full or blocked). Progress since then may not be kept.');
+  }
+  if (view.justUnlocked) {
+    note(el, "Play was locked after the last landing. It's unlocked now: the next Play starts a new Session.");
   }
   const dl = document.createElement('dl');
   const d = view.diag;
